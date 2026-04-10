@@ -25,6 +25,59 @@
   width: 100%;
 }
 
+.mode-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.mode-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mode-sidebar {
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+}
+
+.side-panel {
+  width: 100%;
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
+  border-radius: 24px;
+  padding: 18px 16px;
+  box-shadow: 0 12px 26px rgba(71, 52, 37, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.side-label {
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mode-button {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(71, 52, 37, 0.06);
+}
+
 .puzzle-layout {
   width: 100%;
   height: 100%;
@@ -137,5 +190,14 @@
 
   .board {
     width: min(calc(100vw - 40px), 78svh);
+  }
+
+  .mode-layout {
+    flex-direction: column;
+  }
+
+  .mode-sidebar {
+    width: 100%;
+    flex-basis: auto;
   }
 }
