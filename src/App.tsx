@@ -1,15 +1,23 @@
+import { useState } from 'react'
 import './App.css'
-import { boardHeight, boardWidth, previewCells } from './data/boardPreview'
-import { BoardPreview } from './ui/BoardPreview'
+import { fifteenPuzzle } from './game/puzzles/fifteen'
+import { moveTileTowardEmpty } from './game/rules/fifteen'
+import { defaultPuzzleMotionSettings } from './game/settings'
+import { FifteenPuzzleBoard } from './ui/FifteenPuzzleBoard'
 
 function App() {
+  const [puzzle, setPuzzle] = useState(fifteenPuzzle)
+  const motionSettings = defaultPuzzleMotionSettings
+
   return (
     <main className="app-shell">
       <section className="panel">
-        <BoardPreview
-          width={boardWidth}
-          height={boardHeight}
-          cells={previewCells}
+        <FifteenPuzzleBoard
+          puzzle={puzzle}
+          motionSettings={motionSettings}
+          onMovePiece={(pieceId) =>
+            setPuzzle((current) => moveTileTowardEmpty(current, pieceId))
+          }
         />
       </section>
     </main>
