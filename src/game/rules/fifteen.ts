@@ -157,3 +157,20 @@ export function doesSwipeMatchEmptyDirection(
 
   return direction.x === swipe.x && direction.y === swipe.y
 }
+
+export function isFifteenPuzzleSolved(puzzle: TilePuzzleDefinition): boolean {
+  if (
+    puzzle.emptyCell.x !== puzzle.board.width - 1 ||
+    puzzle.emptyCell.y !== puzzle.board.height - 1
+  ) {
+    return false
+  }
+
+  return puzzle.pieces.every((piece) => {
+    const expectedIndex = piece.value - 1
+    const expectedX = expectedIndex % puzzle.board.width
+    const expectedY = Math.floor(expectedIndex / puzzle.board.width)
+
+    return piece.position.x === expectedX && piece.position.y === expectedY
+  })
+}

@@ -39,6 +39,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
 }
 
 .mode-sidebar {
@@ -67,6 +68,12 @@
   color: var(--muted);
 }
 
+.side-status {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .mode-button {
   border: 1px solid rgba(112, 85, 62, 0.14);
   background: linear-gradient(180deg, #fbf8f1, #efe5d4);
@@ -76,6 +83,92 @@
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(71, 52, 37, 0.06);
+}
+
+.clear-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.clear-badge {
+  z-index: 2;
+  padding: 18px 28px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 248, 234, 0.96), rgba(244, 208, 116, 0.96));
+  border: 1px solid rgba(194, 132, 30, 0.28);
+  color: #5a3a00;
+  font-size: clamp(1.4rem, 4.4vmin, 3.2rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow:
+    0 18px 40px rgba(194, 132, 30, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  animation: clear-pop 1800ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.clear-burst {
+  position: absolute;
+  width: min(60vmin, 420px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  mix-blend-mode: multiply;
+}
+
+.burst-a {
+  background: radial-gradient(circle, rgba(238, 173, 45, 0.26), transparent 62%);
+  animation: burst-ring 900ms ease-out;
+}
+
+.burst-b {
+  background: radial-gradient(circle, rgba(188, 90, 42, 0.16), transparent 64%);
+  animation: burst-ring 1100ms ease-out 60ms;
+}
+
+.burst-c {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.58), transparent 52%);
+  animation: burst-ring 760ms ease-out 90ms;
+}
+
+@keyframes clear-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(12px);
+  }
+
+  20% {
+    opacity: 1;
+    transform: scale(1.06) translateY(0);
+  }
+
+  55% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.96) translateY(-8px);
+  }
+}
+
+@keyframes burst-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
 }
 
 .puzzle-layout {
