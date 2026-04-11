@@ -8,6 +8,7 @@ import type {
 } from '../game/truck/types'
 import {
   canMoveTruckPiece,
+  isTruckPuzzleSolved,
   moveTruckPiece,
   truckPuzzleRule,
 } from '../game/rules/truck'
@@ -293,6 +294,11 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
   )
   const [serializedText, setSerializedText] = useState('')
   const [editorMessage, setEditorMessage] = useState<string | null>(null)
+  const [isTestPlaying, setIsTestPlaying] = useState(false)
+  const [testPuzzle, setTestPuzzle] = useState<TruckPuzzleDefinition>(
+    cloneTruckPuzzle(truckPuzzle),
+  )
+  const [testMoveCount, setTestMoveCount] = useState(0)
 
   const selectedPiece = useMemo(() => {
     if (selectedSource === 'board') {
@@ -305,6 +311,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     () => new Set(editorPuzzle.pieces.map((piece) => piece.id)),
     [editorPuzzle.pieces],
   )
+  const isTestSolved = isTruckPuzzleSolved(testPuzzle)
 
   const applyEditorState = (
     nextPuzzle: TruckPuzzleDefinition,
@@ -677,6 +684,34 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     }
   }
 
+  const startTestPlay = () => {
+    const validation = validateEditorState(editorPuzzle, reservePieces)
+    if (!validation.ok) {
+      setEditorMessage(validation.message ?? 'テストプレイを開始できません。')
+      return
+    }
+
+    const next = cloneTruckPuzzle(editorPuzzle)
+    setTestPuzzle(next)
+    setTestMoveCount(0)
+    setIsTestPlaying(true)
+    if (reservePieces.length > 0) {
+      setEditorMessage('待機フィールドの駒はテストプレイに含まれません。')
+    } else {
+      setEditorMessage('テストプレイを開始しました。')
+    }
+  }
+
+  const resetTestPlay = () => {
+    setTestPuzzle(cloneTruckPuzzle(editorPuzzle))
+    setTestMoveCount(0)
+  }
+
+  const endTestPlay = () => {
+    setIsTestPlaying(false)
+    setEditorMessage('テストプレイを終了しました。')
+  }
+
   const renderCoursePreview = (
     entry: PuzzleCatalogEntry<TruckPuzzleDefinition>,
   ) => {
@@ -723,92 +758,134 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
-            <p className="editor-banner">トラックパズル エディット画面</p>
+            <p className="editor-banner">
+              {isTestPlaying
+                ? `テストプレイ中  手数: ${testMoveCount}  状態: ${isTestSolved ? 'クリア' : 'プレイ中'}`
+                : 'トラックパズル エディット画面'}
+            </p>
             <div className="board-stage">
               <TruckBoard
-                puzzle={editorPuzzle}
+                puzzle={isTestPlaying ? testPuzzle : editorPuzzle}
                 motionSettings={defaultPuzzleMotionSettings}
-                editorMode
-                selectedPieceId={selectedSource === 'board' ? selectedPieceId : undefined}
+                editorMode={!isTestPlaying}
+                disabled={isTestPlaying ? isTestSolved : false}
+                selectedPieceId={
+                  !isTestPlaying && selectedSource === 'board'
+                    ? selectedPieceId
+                    : undefined
+                }
                 onSelectPiece={(pieceId) => {
+                  if (isTestPlaying) {
+                    return
+                  }
                   setSelectedSource('board')
                   setSelectedPieceId(pieceId)
                 }}
                 onMovePieceToPosition={movePieceToPosition}
                 onDropPieceToCell={dropPieceToCell}
-                onMovePiece={() => undefined}
+                onMovePiece={(pieceId, direction) => {
+                  if (!isTestPlaying) {
+                    return
+                  }
+
+                  setTestPuzzle((current) => {
+                    const next = moveTruckPiece(current, pieceId, direction)
+                    if (next !== current) {
+                      setTestMoveCount((count) => count + 1)
+                    }
+                    return next
+                  })
+                }}
               />
             </div>
 
-            <div
-              className="reserve-field"
-              data-reserve-drop="true"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault()
-                const pieceId = event.dataTransfer.getData('application/x-truck-piece-id')
-                const source = event.dataTransfer.getData('application/x-truck-piece-source')
-                if (!pieceId || (source !== 'board' && source !== 'reserve')) {
-                  return
-                }
-                dropPieceToReserve(pieceId, source)
-              }}
-            >
-              <p className="side-label">待機フィールド</p>
-              <div className="reserve-list">
-                {reservePieces.length === 0 ? (
-                  <p className="side-count">待機中のコマはありません</p>
-                ) : (
-                  reservePieces.map((piece) => (
-                    <button
-                      key={`reserve-${piece.id}`}
-                      type="button"
-                      className={
-                        selectedSource === 'reserve' && selectedPieceId === piece.id
-                          ? 'reserve-piece-button active'
-                          : 'reserve-piece-button'
-                      }
-                      onClick={() => {
-                        setSelectedSource('reserve')
-                        setSelectedPieceId(piece.id)
-                      }}
-                      draggable
-                      onDragStart={(event) => {
-                        event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
-                        event.dataTransfer.setData('application/x-truck-piece-source', 'reserve')
-                        event.dataTransfer.effectAllowed = 'move'
-                      }}
-                      data-orientation={piece.orientation}
-                      data-length={piece.length}
-                      style={{ backgroundColor: piece.color }}
-                    >
-                      <span className="reserve-piece-label">{piece.label}</span>
-                      <span className="reserve-piece-meta">
-                        {piece.orientation === 'horizontal' ? '横' : '縦'} / {piece.length}マス
-                      </span>
-                    </button>
-                  ))
-                )}
+            {!isTestPlaying ? (
+              <div
+                className="reserve-field"
+                data-reserve-drop="true"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const pieceId = event.dataTransfer.getData('application/x-truck-piece-id')
+                  const source = event.dataTransfer.getData('application/x-truck-piece-source')
+                  if (!pieceId || (source !== 'board' && source !== 'reserve')) {
+                    return
+                  }
+                  dropPieceToReserve(pieceId, source)
+                }}
+              >
+                <p className="side-label">待機フィールド</p>
+                <div className="reserve-list">
+                  {reservePieces.length === 0 ? (
+                    <p className="side-count">待機中のコマはありません</p>
+                  ) : (
+                    reservePieces.map((piece) => (
+                      <button
+                        key={`reserve-${piece.id}`}
+                        type="button"
+                        className={
+                          selectedSource === 'reserve' && selectedPieceId === piece.id
+                            ? 'reserve-piece-button active'
+                            : 'reserve-piece-button'
+                        }
+                        onClick={() => {
+                          setSelectedSource('reserve')
+                          setSelectedPieceId(piece.id)
+                        }}
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
+                          event.dataTransfer.setData('application/x-truck-piece-source', 'reserve')
+                          event.dataTransfer.effectAllowed = 'move'
+                        }}
+                        data-orientation={piece.orientation}
+                        data-length={piece.length}
+                        style={{ backgroundColor: piece.color }}
+                      >
+                        <span className="reserve-piece-label">{piece.label}</span>
+                        <span className="reserve-piece-meta">
+                          {piece.orientation === 'horizontal' ? '横' : '縦'} / {piece.length}マス
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div className="bottom-action-bar">
-              <button
-                type="button"
-                className="mode-button"
-                onClick={() => setIsCourseMenuOpen(true)}
-              >
-                コース読込
-              </button>
-              <button type="button" className="mode-button" onClick={resetEditorPuzzle}>
-                編集を初期化
-              </button>
-              <button type="button" className="mode-button" onClick={() => void exportEditorPuzzle()}>
-                エクスポート
-              </button>
-              <button type="button" className="mode-button" onClick={importEditorPuzzle}>
-                インポート
-              </button>
+              {isTestPlaying ? (
+                <>
+                  <button type="button" className="mode-button" onClick={resetTestPlay}>
+                    テストをリセット
+                  </button>
+                  <button type="button" className="mode-button" onClick={endTestPlay}>
+                    テスト終了
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="mode-button"
+                    onClick={() => setIsCourseMenuOpen(true)}
+                  >
+                    コース読込
+                  </button>
+                  <button type="button" className="mode-button" onClick={resetEditorPuzzle}>
+                    編集を初期化
+                  </button>
+                  <button type="button" className="mode-button" onClick={() => void exportEditorPuzzle()}>
+                    エクスポート
+                  </button>
+                  <button type="button" className="mode-button" onClick={importEditorPuzzle}>
+                    インポート
+                  </button>
+                  <button type="button" className="mode-button" onClick={startTestPlay}>
+                    テストプレイ
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
