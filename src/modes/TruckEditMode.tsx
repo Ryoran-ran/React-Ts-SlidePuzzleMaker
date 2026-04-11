@@ -638,17 +638,18 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     )
     setSerializedText(serialized)
 
-    if (!navigator.clipboard) {
-      setEditorMessage('JSONをテキスト欄へ出力しました。')
-      return
-    }
+    const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' })
+    const fileNameBase = editorPuzzle.id?.trim() || 'truck-custom'
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${fileNameBase}.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
 
-    try {
-      await navigator.clipboard.writeText(serialized)
-      setEditorMessage('JSONを出力し、クリップボードへコピーしました。')
-    } catch {
-      setEditorMessage('JSONをテキスト欄へ出力しました。')
-    }
+    setEditorMessage('JSONファイルをダウンロードしました。')
   }
 
   const importEditorPuzzle = () => {
