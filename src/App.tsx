@@ -2,6 +2,7 @@ import { useState } from 'react'
 import './App.css'
 import { HakoiriMode } from './modes/HakoiriMode'
 import { FifteenPuzzleMode } from './modes/FifteenPuzzleMode'
+import { TruckPuzzleMode } from './modes/TruckPuzzleMode'
 import { GameModeMenu, type GameModeId } from './shared/ui/GameModeMenu'
 
 function App() {
@@ -46,8 +47,10 @@ function App() {
       <div className="app-content">
         {selectedMode === 'fifteen' ? (
           <FifteenPuzzleMode showSettings={settingsOpen} />
-        ) : (
+        ) : selectedMode === 'hakoiri' ? (
           <HakoiriMode showSettings={settingsOpen} />
+        ) : (
+          <TruckPuzzleMode showSettings={settingsOpen} />
         )}
       </div>
     </main>

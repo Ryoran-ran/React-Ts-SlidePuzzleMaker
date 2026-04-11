@@ -172,6 +172,48 @@
   background: rgba(217, 119, 6, 0.85);
 }
 
+.truck-course-preview {
+  --preview-gap: 2px;
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: linear-gradient(180deg, rgba(240, 248, 255, 0.94), rgba(219, 234, 254, 0.92));
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.truck-course-preview-grid,
+.truck-course-preview-pieces {
+  position: absolute;
+  inset: 4px;
+}
+
+.truck-course-preview-grid {
+  display: grid;
+  gap: var(--preview-gap);
+}
+
+.truck-course-preview-cell {
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.truck-course-preview-pieces {
+  pointer-events: none;
+}
+
+.truck-course-preview-piece {
+  position: absolute;
+  border-radius: 3px;
+  background: rgba(37, 99, 235, 0.78);
+}
+
+.truck-course-preview-piece.is-goal {
+  background: rgba(220, 38, 38, 0.86);
+}
+
 .panel {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -510,6 +552,14 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
+.board-truck {
+  padding: clamp(8px, 1.4vmin, 14px);
+  border-radius: clamp(18px, 2.2vmin, 28px);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.96), rgba(219, 234, 254, 0.96));
+  border: 1px solid rgba(30, 64, 175, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
 .board-grid,
 .tile-layer {
   position: absolute;
@@ -588,6 +638,52 @@
 
 .hakoiri-piece {
   font-size: clamp(1rem, 3vmin, 1.6rem);
+}
+
+.truck-piece {
+  border-radius: clamp(12px, 1.4vmin, 16px);
+  font-size: clamp(0.72rem, 2.2vmin, 1rem);
+  letter-spacing: 0.04em;
+}
+
+.truck-move-hint {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.35));
+}
+
+.truck-move-hint-left {
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 6px 8px 6px 0;
+  border-color: transparent rgba(255, 255, 255, 0.95) transparent transparent;
+}
+
+.truck-move-hint-right {
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 6px 0 6px 8px;
+  border-color: transparent transparent transparent rgba(255, 255, 255, 0.95);
+}
+
+.truck-move-hint-up {
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 6px 8px 6px;
+  border-color: transparent transparent rgba(255, 255, 255, 0.95) transparent;
+}
+
+.truck-move-hint-down {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 8px 6px 0 6px;
+  border-color: rgba(255, 255, 255, 0.95) transparent transparent transparent;
 }
 
 .course-menu-overlay {
