@@ -74,6 +74,39 @@
   font-weight: 700;
 }
 
+.size-editor {
+  display: flex;
+  gap: 10px;
+}
+
+.size-field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.size-field-wide {
+  width: 100%;
+}
+
+.size-field select {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.size-field input[type='range'] {
+  width: 100%;
+}
+
+.size-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .side-count {
   margin: 0;
   color: var(--muted);
@@ -227,11 +260,13 @@
 
 .board {
   --board-gap: clamp(4px, 0.7vmin, 8px);
-  width: min(78svh, calc(100vw - 64px), 720px);
+  --board-size: min(78svh, calc(100vw - 320px), 720px);
+  width: calc((var(--board-width) / var(--board-max-axis)) * var(--board-size) * var(--board-scale, 1));
+  height: calc((var(--board-height) / var(--board-max-axis)) * var(--board-size) * var(--board-scale, 1));
   max-width: 100%;
+  max-height: 100%;
   margin: 0 auto;
   position: relative;
-  aspect-ratio: calc(var(--board-width) / var(--board-height));
 }
 
 .board-fifteen {
@@ -321,7 +356,7 @@
   }
 
   .board {
-    width: min(calc(100vw - 40px), 78svh);
+    --board-size: min(calc(100vw - 40px), 78svh);
   }
 
   .mode-layout {

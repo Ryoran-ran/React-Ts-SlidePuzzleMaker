@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fifteenPuzzle } from '../game/puzzles/fifteen'
+import { createFifteenPuzzle, fifteenPuzzle } from '../game/puzzles/fifteen'
 import { defaultPuzzleMotionSettings } from '../game/settings'
 import {
   isFifteenPuzzleSolved,
@@ -18,6 +18,8 @@ export function FifteenPuzzleMode() {
   const history = useUndoRedoState(fifteenPuzzle)
   const timer = usePlayTimer()
   const [showClearEffect, setShowClearEffect] = useState(false)
+  const [boardSize, setBoardSize] = useState({ width: 4, height: 4 })
+  const [boardScale, setBoardScale] = useState(1)
   const motionSettings = defaultPuzzleMotionSettings
   const puzzle = history.present
   const isSolved = isFifteenPuzzleSolved(puzzle)
@@ -56,6 +58,14 @@ export function FifteenPuzzleMode() {
     history.push(next)
   }
 
+  const resetToBoardSize = (width: number, height: number) => {
+    const nextPuzzle = createFifteenPuzzle(width, height)
+    setShowClearEffect(false)
+    suppressNextClearEffectRef.current = true
+    timer.reset()
+    history.reset(nextPuzzle)
+  }
+
   return (
     <section className="panel">
       <div className="mode-layout">
@@ -64,6 +74,7 @@ export function FifteenPuzzleMode() {
             puzzle={puzzle}
             motionSettings={motionSettings}
             disabled={isSolved}
+            boardScale={boardScale}
             onMovePiece={(pieceId) =>
               applyNextPuzzle((current) => moveTileTowardEmpty(current, pieceId))
             }
@@ -78,6 +89,55 @@ export function FifteenPuzzleMode() {
             <p className="side-status">
               状態: {isSolved ? 'クリア' : 'プレイ中'}
             </p>
+            <div className="size-editor">
+              <label className="size-field">
+                <span>横</span>
+                <select
+                  value={boardSize.width}
+                  onChange={(event) => {
+                    const width = Number(event.target.value)
+                    setBoardSize((current) => ({ ...current, width }))
+                    resetToBoardSize(width, boardSize.height)
+                  }}
+                >
+                  {[3, 4, 5, 6].map((value) => (
+                    <option key={`w-${value}`} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="size-field">
+                <span>縦</span>
+                <select
+                  value={boardSize.height}
+                  onChange={(event) => {
+                    const height = Number(event.target.value)
+                    setBoardSize((current) => ({ ...current, height }))
+                    resetToBoardSize(boardSize.width, height)
+                  }}
+                >
+                  {[3, 4, 5, 6].map((value) => (
+                    <option key={`h-${value}`} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="size-field size-field-wide">
+              <span>表示倍率</span>
+              <input
+                type="range"
+                min="0.6"
+                max="1.4"
+                step="0.1"
+                value={boardScale}
+                onChange={(event) => setBoardScale(Number(event.target.value))}
+              />
+              <span className="size-value">{Math.round(boardScale * 100)}%</span>
+            </label>
             <p className="side-count">
               手数: {history.moveCount}
             </p>
@@ -96,10 +156,7 @@ export function FifteenPuzzleMode() {
             />
             <ResetButton
               onReset={() => {
-                setShowClearEffect(false)
-                suppressNextClearEffectRef.current = true
-                timer.reset()
-                history.reset(fifteenPuzzle)
+                resetToBoardSize(boardSize.width, boardSize.height)
               }}
             />
             <button
@@ -108,7 +165,9 @@ export function FifteenPuzzleMode() {
               onClick={() => {
                 setShowClearEffect(false)
                 timer.reset()
-                const shuffled = shuffleFifteenPuzzle(fifteenPuzzle)
+                const shuffled = shuffleFifteenPuzzle(
+                  createFifteenPuzzle(boardSize.width, boardSize.height),
+                )
                 history.reset(shuffled)
               }}
             >

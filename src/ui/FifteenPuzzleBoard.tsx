@@ -11,6 +11,7 @@ interface FifteenPuzzleBoardProps {
   onMovePiece: (pieceId: string) => void
   motionSettings: PuzzleMotionSettings
   disabled?: boolean
+  boardScale?: number
 }
 
 export function FifteenPuzzleBoard({
@@ -18,6 +19,7 @@ export function FifteenPuzzleBoard({
   onMovePiece,
   motionSettings,
   disabled = false,
+  boardScale = 1,
 }: FifteenPuzzleBoardProps) {
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
   const { width, height } = puzzle.board
@@ -36,6 +38,7 @@ export function FifteenPuzzleBoard({
   })
   const shouldAnimate =
     motionSettings.interactionMode !== 'drag' && motionSettings.animateTileMove
+  const maxAxis = Math.max(width, height)
 
   return (
     <div className="puzzle-layout">
@@ -45,6 +48,8 @@ export function FifteenPuzzleBoard({
           style={{
             ['--board-width' as string]: width,
             ['--board-height' as string]: height,
+            ['--board-max-axis' as string]: maxAxis,
+            ['--board-scale' as string]: boardScale,
           }}
         >
           <div
