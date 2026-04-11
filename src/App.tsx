@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import { HakoiriMode } from './modes/HakoiriMode'
+import { HakoiriEditMode } from './modes/HakoiriEditMode'
 import { FifteenPuzzleMode } from './modes/FifteenPuzzleMode'
 import { TruckEditMode } from './modes/TruckEditMode'
 import { TruckPuzzleMode } from './modes/TruckPuzzleMode'
@@ -50,6 +51,8 @@ function App() {
           <FifteenPuzzleMode showSettings={settingsOpen} />
         ) : selectedMode === 'hakoiri' ? (
           <HakoiriMode showSettings={settingsOpen} />
+        ) : selectedMode === 'hakoiri-edit' ? (
+          <HakoiriEditMode showSettings={settingsOpen} />
         ) : selectedMode === 'truck' ? (
           <TruckPuzzleMode showSettings={settingsOpen} />
         ) : (
