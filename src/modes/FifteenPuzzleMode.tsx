@@ -8,6 +8,7 @@ import {
 import { shuffleFifteenPuzzle } from '../game/shuffle/fifteenShuffle'
 import { useUndoRedoState } from '../shared/hooks/useUndoRedoState'
 import { ClearOverlay } from '../shared/ui/ClearOverlay'
+import { ResetButton } from '../shared/ui/ResetButton'
 import { UndoRedoControls } from '../shared/ui/UndoRedoControls'
 import { FifteenPuzzleBoard } from '../ui/FifteenPuzzleBoard'
 
@@ -18,8 +19,16 @@ export function FifteenPuzzleMode() {
   const puzzle = history.present
   const isSolved = isFifteenPuzzleSolved(puzzle)
   const previousSolvedRef = useRef(isSolved)
+  const suppressNextClearEffectRef = useRef(false)
 
   useEffect(() => {
+    if (suppressNextClearEffectRef.current) {
+      suppressNextClearEffectRef.current = false
+      previousSolvedRef.current = isSolved
+      setShowClearEffect(false)
+      return undefined
+    }
+
     if (!previousSolvedRef.current && isSolved) {
       setShowClearEffect(true)
 
@@ -71,6 +80,13 @@ export function FifteenPuzzleMode() {
               onRedo={() => {
                 setShowClearEffect(false)
                 history.redo()
+              }}
+            />
+            <ResetButton
+              onReset={() => {
+                setShowClearEffect(false)
+                suppressNextClearEffectRef.current = true
+                history.reset(fifteenPuzzle)
               }}
             />
             <button
