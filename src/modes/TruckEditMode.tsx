@@ -784,6 +784,9 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 }}
                 onMovePieceToPosition={movePieceToPosition}
                 onDropPieceToCell={dropPieceToCell}
+                onDropBoardPieceToReserve={(pieceId) =>
+                  dropPieceToReserve(pieceId, 'board')
+                }
                 onMovePiece={(pieceId, direction) => {
                   if (!isTestPlaying) {
                     return

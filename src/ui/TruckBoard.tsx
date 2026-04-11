@@ -17,6 +17,7 @@ interface TruckBoardProps {
     source: 'board' | 'reserve',
     position: { x: number; y: number },
   ) => void
+  onDropBoardPieceToReserve?: (pieceId: string) => void
 }
 
 function getPieceSize(piece: TruckPiece): { width: number; height: number } {
@@ -35,12 +36,21 @@ export function TruckBoard({
   onSelectPiece,
   onMovePieceToPosition,
   onDropPieceToCell,
+  onDropBoardPieceToReserve,
 }: TruckBoardProps) {
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
   const dragMetaRef = useRef<{
     pieceId: string
     anchorCellX: number
     anchorCellY: number
+  } | null>(null)
+  const [dragPreview, setDragPreview] = useState<{
+    x: number
+    y: number
+    width: number
+    height: number
   } | null>(null)
   const [draggingPieceId, setDraggingPieceId] = useState<string | null>(null)
   const [dragDelta, setDragDelta] = useState({ x: 0, y: 0 })
@@ -89,6 +99,7 @@ export function TruckBoard({
       <div className="board-shell">
         <div
           className="board board-truck"
+          ref={boardRef}
           style={{
             ['--board-width' as string]: width,
             ['--board-height' as string]: height,
@@ -98,6 +109,7 @@ export function TruckBoard({
         >
           <div
             className="board-grid board-grid-truck"
+            ref={gridRef}
             style={{
               gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))`,
               gridTemplateRows: `repeat(${height}, minmax(0, 1fr))`,
@@ -140,6 +152,17 @@ export function TruckBoard({
           </div>
 
           <div className="tile-layer">
+            {editorMode && dragPreview ? (
+              <div
+                className="truck-drop-shadow"
+                style={{
+                  width: `calc(${dragPreview.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${dragPreview.width} - 1) * var(--board-gap))`,
+                  height: `calc(${dragPreview.height} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height)) + (${dragPreview.height} - 1) * var(--board-gap))`,
+                  left: `calc(${dragPreview.x} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width) + var(--board-gap)))`,
+                  top: `calc(${dragPreview.y} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height) + var(--board-gap)))`,
+                }}
+              />
+            ) : null}
             {puzzle.pieces.map((piece) => {
               const moves = listTruckMoves(puzzle, piece)
               const size = getPieceSize(piece)
@@ -173,7 +196,6 @@ export function TruckBoard({
                   type="button"
                   className={classNames}
                   disabled={!isInteractive}
-                  draggable={editorMode}
                   style={{
                     width: `calc(${size.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${size.width} - 1) * var(--board-gap))`,
                     height: `calc(${size.height} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height)) + (${size.height} - 1) * var(--board-gap))`,
@@ -231,6 +253,48 @@ export function TruckBoard({
                       x: event.clientX - start.x,
                       y: event.clientY - start.y,
                     })
+
+                    const dragMeta = dragMetaRef.current
+                    const gridRect = gridRef.current?.getBoundingClientRect()
+                    if (!dragMeta || !gridRect) {
+                      setDragPreview(null)
+                      return
+                    }
+
+                    const insideBoard =
+                      event.clientX >= gridRect.left &&
+                      event.clientX <= gridRect.right &&
+                      event.clientY >= gridRect.top &&
+                      event.clientY <= gridRect.bottom
+
+                    if (!insideBoard) {
+                      setDragPreview(null)
+                      return
+                    }
+
+                    const cellWidth = gridRect.width / width
+                    const cellHeight = gridRect.height / height
+                    const cellX = Math.floor((event.clientX - gridRect.left) / cellWidth)
+                    const cellY = Math.floor((event.clientY - gridRect.top) / cellHeight)
+                    const previewX = cellX - dragMeta.anchorCellX
+                    const previewY = cellY - dragMeta.anchorCellY
+
+                    if (
+                      previewX < 0 ||
+                      previewY < 0 ||
+                      previewX + size.width > width ||
+                      previewY + size.height > height
+                    ) {
+                      setDragPreview(null)
+                      return
+                    }
+
+                    setDragPreview({
+                      x: previewX,
+                      y: previewY,
+                      width: size.width,
+                      height: size.height,
+                    })
                   }}
                   onPointerUp={(event) => {
                     const start = pointerStartRef.current
@@ -250,28 +314,54 @@ export function TruckBoard({
                         dragMeta.pieceId === piece.id &&
                         onMovePieceToPosition
                       ) {
+                        if (dragPreview) {
+                          droppedOnCell = true
+                          onMovePieceToPosition(piece.id, {
+                            x: dragPreview.x,
+                            y: dragPreview.y,
+                          })
+                        } else {
+                          const hitElements = document.elementsFromPoint(
+                            event.clientX,
+                            event.clientY,
+                          )
+                          const hitCell = hitElements.find(
+                            (element) =>
+                              element instanceof HTMLElement &&
+                              element.dataset.boardCell === 'true',
+                          )
+
+                          if (hitCell instanceof HTMLElement) {
+                            const cellX = Number(hitCell.dataset.cellX)
+                            const cellY = Number(hitCell.dataset.cellY)
+                            droppedOnCell = true
+                            onMovePieceToPosition(piece.id, {
+                              x: cellX - dragMeta.anchorCellX,
+                              y: cellY - dragMeta.anchorCellY,
+                            })
+                          }
+                        }
+                      }
+
+                      if (!droppedOnCell) {
                         const hitElements = document.elementsFromPoint(
                           event.clientX,
                           event.clientY,
                         )
-                        const hitCell = hitElements.find(
+                        const reserveArea = hitElements.find(
                           (element) =>
                             element instanceof HTMLElement &&
-                            element.dataset.boardCell === 'true',
+                            element.dataset.reserveDrop === 'true',
                         )
 
-                        if (hitCell instanceof HTMLElement) {
-                          const cellX = Number(hitCell.dataset.cellX)
-                          const cellY = Number(hitCell.dataset.cellY)
+                        if (reserveArea instanceof HTMLElement && onDropBoardPieceToReserve) {
+                          onDropBoardPieceToReserve(piece.id)
                           droppedOnCell = true
-                          onMovePieceToPosition(piece.id, {
-                            x: cellX - dragMeta.anchorCellX,
-                            y: cellY - dragMeta.anchorCellY,
-                          })
                         }
                       }
 
                       dragMetaRef.current = null
+                      setDragPreview(null)
                       if (droppedOnCell) {
                         window.requestAnimationFrame(() => {
                           setDraggingPieceId(null)
@@ -321,17 +411,9 @@ export function TruckBoard({
                   onPointerCancel={() => {
                     pointerStartRef.current = null
                     dragMetaRef.current = null
+                    setDragPreview(null)
                     setDraggingPieceId(null)
                     setDragDelta({ x: 0, y: 0 })
-                  }}
-                  onDragStart={(event) => {
-                    if (!editorMode) {
-                      return
-                    }
-
-                    event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
-                    event.dataTransfer.setData('application/x-truck-piece-source', 'board')
-                    event.dataTransfer.effectAllowed = 'move'
                   }}
                 >
                   <span>{piece.label}</span>
