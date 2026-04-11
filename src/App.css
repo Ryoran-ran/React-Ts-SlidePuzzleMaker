@@ -6,6 +6,170 @@
   min-height: 100svh;
   height: 100svh;
   overflow: hidden;
+  gap: 12px;
+}
+
+.mobile-topbar {
+  display: none;
+}
+
+.topbar-button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(71, 52, 37, 0.06);
+}
+
+.app-menu-shell {
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+}
+
+.app-menu {
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+}
+
+.app-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.menu-card {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-soft);
+  border-radius: 24px;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-button {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(71, 52, 37, 0.06);
+}
+
+.menu-button.active {
+  border-color: rgba(188, 90, 42, 0.35);
+  box-shadow: 0 8px 20px rgba(188, 90, 42, 0.1);
+}
+
+.catalog-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.catalog-label {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.catalog-button {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.catalog-button-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-button-title {
+  font-weight: 700;
+}
+
+.catalog-button.active {
+  border-color: rgba(188, 90, 42, 0.35);
+  box-shadow: 0 6px 18px rgba(188, 90, 42, 0.1);
+}
+
+.hakoiri-course-preview {
+  --preview-gap: 2px;
+  position: relative;
+  width: 74px;
+  height: 92px;
+  border-radius: 8px;
+  border: 1px solid rgba(89, 61, 43, 0.14);
+  background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.hakoiri-course-preview-grid,
+.hakoiri-course-preview-pieces {
+  position: absolute;
+  inset: 4px;
+}
+
+.hakoiri-course-preview-grid {
+  display: grid;
+  gap: var(--preview-gap);
+}
+
+.hakoiri-course-preview-cell {
+  border-radius: 2px;
+  background: rgba(173, 148, 126, 0.18);
+}
+
+.hakoiri-course-preview-pieces {
+  pointer-events: none;
+}
+
+.hakoiri-course-preview-piece {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(149, 98, 40, 0.78);
+}
+
+.hakoiri-course-preview-piece.is-goal {
+  background: rgba(217, 119, 6, 0.85);
 }
 
 .panel {
@@ -13,6 +177,29 @@
   background: var(--panel);
   box-shadow: var(--shadow-soft);
   border-radius: 24px;
+}
+
+.panel-placeholder {
+  justify-content: center;
+}
+
+.placeholder-card {
+  width: min(60svh, calc(100vw - 360px), 560px);
+  max-width: 100%;
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
+  border-radius: 24px;
+  padding: 28px 24px;
+  box-shadow: 0 12px 26px rgba(71, 52, 37, 0.06);
+}
+
+.placeholder-title {
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+
+.placeholder-copy {
+  margin: 0;
 }
 
 .panel {
@@ -38,6 +225,32 @@
   min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.play-column {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.play-stats {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  font-size: clamp(0.82rem, 1.8vmin, 1rem);
+}
+
+.board-stage {
+  width: 100%;
+  display: flex;
   justify-content: center;
   position: relative;
 }
@@ -128,6 +341,16 @@
   cursor: default;
   opacity: 0.42;
   box-shadow: none;
+}
+
+.bottom-action-bar {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .undo-redo-row {
@@ -256,6 +479,7 @@
   width: 100%;
   display: flex;
   justify-content: center;
+  touch-action: none;
 }
 
 .board {
@@ -267,6 +491,7 @@
   max-height: 100%;
   margin: 0 auto;
   position: relative;
+  touch-action: none;
 }
 
 .board-fifteen {
@@ -275,6 +500,14 @@
   background: linear-gradient(180deg, rgba(255, 249, 240, 0.92), rgba(242, 232, 217, 0.92));
   border: 1px solid rgba(89, 61, 43, 0.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.board-hakoiri {
+  padding: clamp(8px, 1.4vmin, 14px);
+  border-radius: clamp(18px, 2.2vmin, 28px);
+  background: linear-gradient(180deg, rgba(245, 244, 252, 0.96), rgba(228, 225, 240, 0.96));
+  border: 1px solid rgba(72, 61, 139, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .board-grid,
@@ -286,10 +519,12 @@
 .board-grid {
   display: grid;
   gap: var(--board-gap);
+  touch-action: none;
 }
 
 .tile-layer {
   pointer-events: none;
+  touch-action: none;
 }
 
 .board-cell {
@@ -314,6 +549,11 @@
       rgba(119, 95, 73, 0.04) 8px,
       rgba(119, 95, 73, 0.04) 16px
     );
+}
+
+.board-cell.is-exit-cell {
+  background:
+    linear-gradient(180deg, rgba(251, 214, 139, 0.92), rgba(227, 171, 52, 0.92));
 }
 
 .tile-card {
@@ -346,25 +586,135 @@
   cursor: default;
 }
 
+.hakoiri-piece {
+  font-size: clamp(1rem, 3vmin, 1.6rem);
+}
+
+.course-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(34, 27, 22, 0.34);
+  backdrop-filter: blur(2px);
+}
+
+.course-menu-panel {
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(78svh, 720px);
+  overflow: auto;
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, rgba(251, 248, 241, 0.98), rgba(239, 229, 212, 0.98));
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 20px 40px rgba(32, 24, 19, 0.24);
+}
+
+.course-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+
 @media (max-width: 720px) {
   .app-shell {
     padding: 10px;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .panel {
     border-radius: 18px;
   }
 
+  .mobile-topbar {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .app-menu-shell {
+    width: 0;
+    flex-basis: 0;
+  }
+
+  .app-menu {
+    position: fixed;
+    top: 64px;
+    left: 10px;
+    bottom: 10px;
+    width: min(260px, calc(100vw - 20px));
+    z-index: 20;
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 180ms ease;
+    pointer-events: none;
+  }
+
+  .app-menu-shell.is-open .app-menu {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
   .board {
-    --board-size: min(calc(100vw - 40px), 78svh);
+    --board-size: min(calc(100vw - 40px), 62svh);
+  }
+
+  .play-stats {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+
+  .play-stats .side-count {
+    white-space: nowrap;
   }
 
   .mode-layout {
-    flex-direction: column;
+    display: block;
   }
 
   .mode-sidebar {
+    position: fixed;
+    top: 64px;
+    right: 10px;
+    bottom: 10px;
+    width: min(280px, calc(100vw - 20px));
+    z-index: 20;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 180ms ease;
+    pointer-events: none;
+  }
+
+  .mode-sidebar.is-open {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .side-panel,
+  .menu-card {
+    border-radius: 18px;
+  }
+
+  .app-content {
+    min-height: 0;
+  }
+
+  .mode-main {
     width: 100%;
-    flex-basis: auto;
+  }
+
+  .bottom-action-bar {
+    width: 100%;
+  }
+
+  .course-menu-panel {
+    width: min(420px, calc(100vw - 24px));
+    max-height: min(82svh, 760px);
+    padding: 12px;
   }
 }
