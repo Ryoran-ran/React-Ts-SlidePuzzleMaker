@@ -6,6 +6,8 @@ import {
   moveTileTowardEmpty,
 } from '../game/rules/fifteen'
 import { shuffleFifteenPuzzle } from '../game/shuffle/fifteenShuffle'
+import { ElapsedTimeDisplay } from '../shared/ui/ElapsedTimeDisplay'
+import { usePlayTimer } from '../shared/hooks/usePlayTimer'
 import { useUndoRedoState } from '../shared/hooks/useUndoRedoState'
 import { ClearOverlay } from '../shared/ui/ClearOverlay'
 import { ResetButton } from '../shared/ui/ResetButton'
@@ -14,6 +16,7 @@ import { FifteenPuzzleBoard } from '../ui/FifteenPuzzleBoard'
 
 export function FifteenPuzzleMode() {
   const history = useUndoRedoState(fifteenPuzzle)
+  const timer = usePlayTimer()
   const [showClearEffect, setShowClearEffect] = useState(false)
   const motionSettings = defaultPuzzleMotionSettings
   const puzzle = history.present
@@ -30,6 +33,7 @@ export function FifteenPuzzleMode() {
     }
 
     if (!previousSolvedRef.current && isSolved) {
+      timer.stop()
       setShowClearEffect(true)
 
       const timeoutId = window.setTimeout(() => {
@@ -42,10 +46,13 @@ export function FifteenPuzzleMode() {
 
     previousSolvedRef.current = isSolved
     return undefined
-  }, [isSolved])
+  }, [isSolved, timer])
 
   const applyNextPuzzle = (updater: (current: typeof puzzle) => typeof puzzle) => {
     const next = updater(history.present)
+    if (next !== history.present && history.moveCount === 0) {
+      timer.start()
+    }
     history.push(next)
   }
 
@@ -74,6 +81,7 @@ export function FifteenPuzzleMode() {
             <p className="side-count">
               手数: {history.moveCount}
             </p>
+            <ElapsedTimeDisplay elapsedSeconds={timer.elapsedSeconds} />
             <UndoRedoControls
               canUndo={history.canUndo}
               canRedo={history.canRedo}
@@ -90,6 +98,7 @@ export function FifteenPuzzleMode() {
               onReset={() => {
                 setShowClearEffect(false)
                 suppressNextClearEffectRef.current = true
+                timer.reset()
                 history.reset(fifteenPuzzle)
               }}
             />
@@ -98,6 +107,7 @@ export function FifteenPuzzleMode() {
               className="mode-button"
               onClick={() => {
                 setShowClearEffect(false)
+                timer.reset()
                 const shuffled = shuffleFifteenPuzzle(fifteenPuzzle)
                 history.reset(shuffled)
               }}
