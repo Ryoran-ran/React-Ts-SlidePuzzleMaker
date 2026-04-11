@@ -1,9 +1,8 @@
-import { useRef } from 'react'
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import type { PuzzleMotionSettings } from '../game/settings'
 import type { HakoiriPuzzleDefinition } from '../game/hakoiri/types'
 import {
   doesHakoiriSwipeMatchMove,
-  getSingleTapMoveDirection,
   listHakoiriMoves,
 } from '../game/rules/hakoiri'
 
@@ -25,6 +24,58 @@ export function HakoiriBoard({
   const maxAxis = Math.max(width, height)
   const shouldAnimate =
     motionSettings.interactionMode !== 'drag' && motionSettings.animateTileMove
+
+  const getClickMoveDirection = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    pieceId: string,
+  ) => {
+    const piece = puzzle.pieces.find((item) => item.id === pieceId)
+    if (!piece) {
+      return null
+    }
+
+    const moves = listHakoiriMoves(puzzle, piece)
+    if (moves.length === 0) {
+      return null
+    }
+
+    if (moves.length === 1) {
+      return moves[0]
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const offsetX = event.clientX - (rect.left + rect.width / 2)
+    const offsetY = event.clientY - (rect.top + rect.height / 2)
+
+    const primaryDirection =
+      Math.abs(offsetX) >= Math.abs(offsetY)
+        ? { x: Math.sign(offsetX), y: 0 }
+        : { x: 0, y: Math.sign(offsetY) }
+
+    const secondaryDirection =
+      Math.abs(offsetX) >= Math.abs(offsetY)
+        ? { x: 0, y: Math.sign(offsetY) }
+        : { x: Math.sign(offsetX), y: 0 }
+
+    const matchedPrimary = moves.find(
+      (direction) =>
+        direction.x === primaryDirection.x && direction.y === primaryDirection.y,
+    )
+    if (matchedPrimary) {
+      return matchedPrimary
+    }
+
+    const matchedSecondary = moves.find(
+      (direction) =>
+        direction.x === secondaryDirection.x &&
+        direction.y === secondaryDirection.y,
+    )
+    if (matchedSecondary) {
+      return matchedSecondary
+    }
+
+    return moves.length === 1 ? moves[0] : null
+  }
 
   return (
     <div className="puzzle-layout">
@@ -105,7 +156,7 @@ export function HakoiriBoard({
                       Math.abs(deltaX) < threshold &&
                       Math.abs(deltaY) < threshold
                     ) {
-                      const tapDirection = getSingleTapMoveDirection(puzzle, piece)
+                      const tapDirection = getClickMoveDirection(event, piece.id)
                       if (tapDirection) {
                         onMovePiece(piece.id, tapDirection)
                       }
@@ -119,6 +170,12 @@ export function HakoiriBoard({
 
                     if (doesHakoiriSwipeMatchMove(puzzle, piece, swipe)) {
                       onMovePiece(piece.id, swipe)
+                      return
+                    }
+
+                    const fallbackDirection = getClickMoveDirection(event, piece.id)
+                    if (fallbackDirection) {
+                      onMovePiece(piece.id, fallbackDirection)
                     }
                   }}
                 >
@@ -128,12 +185,6 @@ export function HakoiriBoard({
             })}
           </div>
         </div>
-      </div>
-
-      <div className="hint-row">
-        <span>出口は最下段中央です</span>
-        <span>主役コマを出口へ移動するとクリア</span>
-        <span>クリックは一方向だけ動けるときに有効</span>
       </div>
     </div>
   )

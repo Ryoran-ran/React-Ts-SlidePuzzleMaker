@@ -6,15 +6,49 @@ import { GameModeMenu, type GameModeId } from './shared/ui/GameModeMenu'
 
 function App() {
   const [selectedMode, setSelectedMode] = useState<GameModeId>('fifteen')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  const selectMode = (mode: GameModeId) => {
+    setSelectedMode(mode)
+    setMenuOpen(false)
+    setSettingsOpen(false)
+  }
 
   return (
     <main className="app-shell">
-      <GameModeMenu
-        selectedMode={selectedMode}
-        onSelectMode={setSelectedMode}
-      />
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="topbar-button"
+          onClick={() => setMenuOpen((current) => !current)}
+          aria-label="モードメニュー"
+        >
+          ☰
+        </button>
+        <button
+          type="button"
+          className="topbar-button"
+          onClick={() => setSettingsOpen((current) => !current)}
+          aria-label="設定"
+        >
+          ⚙
+        </button>
+      </header>
+
+      <div className={menuOpen ? 'app-menu-shell is-open' : 'app-menu-shell'}>
+        <GameModeMenu
+          selectedMode={selectedMode}
+          onSelectMode={selectMode}
+        />
+      </div>
+
       <div className="app-content">
-        {selectedMode === 'fifteen' ? <FifteenPuzzleMode /> : <HakoiriMode />}
+        {selectedMode === 'fifteen' ? (
+          <FifteenPuzzleMode showSettings={settingsOpen} />
+        ) : (
+          <HakoiriMode showSettings={settingsOpen} />
+        )}
       </div>
     </main>
   )

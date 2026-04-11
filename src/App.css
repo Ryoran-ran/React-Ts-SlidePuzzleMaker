@@ -9,6 +9,31 @@
   gap: 12px;
 }
 
+.mobile-topbar {
+  display: none;
+}
+
+.topbar-button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(71, 52, 37, 0.06);
+}
+
+.app-menu-shell {
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+}
+
 .app-menu {
   width: 220px;
   flex: 0 0 220px;
@@ -113,6 +138,32 @@
   position: relative;
 }
 
+.play-column {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.play-stats {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  font-size: clamp(0.82rem, 1.8vmin, 1rem);
+}
+
+.board-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
 .mode-sidebar {
   width: 220px;
   flex: 0 0 220px;
@@ -199,6 +250,16 @@
   cursor: default;
   opacity: 0.42;
   box-shadow: none;
+}
+
+.bottom-action-bar {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .undo-redo-row {
@@ -327,6 +388,7 @@
   width: 100%;
   display: flex;
   justify-content: center;
+  touch-action: none;
 }
 
 .board {
@@ -338,6 +400,7 @@
   max-height: 100%;
   margin: 0 auto;
   position: relative;
+  touch-action: none;
 }
 
 .board-fifteen {
@@ -365,10 +428,12 @@
 .board-grid {
   display: grid;
   gap: var(--board-gap);
+  touch-action: none;
 }
 
 .tile-layer {
   pointer-events: none;
+  touch-action: none;
 }
 
 .board-cell {
@@ -434,40 +499,95 @@
   font-size: clamp(1rem, 3vmin, 1.6rem);
 }
 
-.hint-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
 
 @media (max-width: 720px) {
   .app-shell {
     padding: 10px;
     flex-direction: column;
+    gap: 10px;
   }
 
   .panel {
     border-radius: 18px;
   }
 
+  .mobile-topbar {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .app-menu-shell {
+    width: 0;
+    flex-basis: 0;
+  }
+
   .app-menu {
-    width: 100%;
-    flex-basis: auto;
+    position: fixed;
+    top: 64px;
+    left: 10px;
+    bottom: 10px;
+    width: min(260px, calc(100vw - 20px));
+    z-index: 20;
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 180ms ease;
+    pointer-events: none;
+  }
+
+  .app-menu-shell.is-open .app-menu {
+    transform: translateX(0);
+    pointer-events: auto;
   }
 
   .board {
-    --board-size: min(calc(100vw - 40px), 78svh);
+    --board-size: min(calc(100vw - 40px), 62svh);
+  }
+
+  .play-stats {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+
+  .play-stats .side-count {
+    white-space: nowrap;
   }
 
   .mode-layout {
-    flex-direction: column;
+    display: block;
   }
 
   .mode-sidebar {
+    position: fixed;
+    top: 64px;
+    right: 10px;
+    bottom: 10px;
+    width: min(280px, calc(100vw - 20px));
+    z-index: 20;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 180ms ease;
+    pointer-events: none;
+  }
+
+  .mode-sidebar.is-open {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .side-panel,
+  .menu-card {
+    border-radius: 18px;
+  }
+
+  .app-content {
+    min-height: 0;
+  }
+
+  .mode-main {
     width: 100%;
-    flex-basis: auto;
+  }
+
+  .bottom-action-bar {
+    width: 100%;
   }
 }
