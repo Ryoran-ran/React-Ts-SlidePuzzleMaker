@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { PuzzleMotionSettings } from '../game/settings'
 import type { TruckPiece, TruckPuzzleDefinition } from '../game/truck/types'
 import { doesTruckSwipeMatchMove, listTruckMoves } from '../game/rules/truck'
@@ -8,6 +8,10 @@ interface TruckBoardProps {
   motionSettings: PuzzleMotionSettings
   onMovePiece: (pieceId: string, direction: { x: number; y: number }) => void
   disabled?: boolean
+  editorMode?: boolean
+  selectedPieceId?: string
+  onSelectPiece?: (pieceId: string) => void
+  onMovePieceToPosition?: (pieceId: string, position: { x: number; y: number }) => void
 }
 
 function getPieceSize(piece: TruckPiece): { width: number; height: number } {
@@ -21,8 +25,19 @@ export function TruckBoard({
   motionSettings,
   onMovePiece,
   disabled = false,
+  editorMode = false,
+  selectedPieceId,
+  onSelectPiece,
+  onMovePieceToPosition,
 }: TruckBoardProps) {
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
+  const dragMetaRef = useRef<{
+    pieceId: string
+    anchorCellX: number
+    anchorCellY: number
+  } | null>(null)
+  const [draggingPieceId, setDraggingPieceId] = useState<string | null>(null)
+  const [dragDelta, setDragDelta] = useState({ x: 0, y: 0 })
   const { width, height } = puzzle.board
   const maxAxis = Math.max(width, height)
   const shouldAnimate =
@@ -91,6 +106,9 @@ export function TruckBoard({
                 <div
                   key={`${x}-${y}`}
                   className={isExit ? 'board-cell is-exit-cell' : 'board-cell'}
+                  data-board-cell="true"
+                  data-cell-x={x}
+                  data-cell-y={y}
                 />
               )
             })}
@@ -100,17 +118,35 @@ export function TruckBoard({
             {puzzle.pieces.map((piece) => {
               const moves = listTruckMoves(puzzle, piece)
               const size = getPieceSize(piece)
-              const isInteractive = moves.length > 0 && !disabled
+              const canMove = moves.length > 0
+              const isInteractive = editorMode ? true : canMove && !disabled
               const canMoveLeft = moves.some((move) => move.x === -1)
               const canMoveRight = moves.some((move) => move.x === 1)
               const canMoveUp = moves.some((move) => move.y === -1)
               const canMoveDown = moves.some((move) => move.y === 1)
+              const isDragging = editorMode && draggingPieceId === piece.id
+              const transition = isDragging
+                ? 'none'
+                : editorMode
+                  ? 'none'
+                  : shouldAnimate
+                  ? 'left 180ms ease, top 180ms ease, box-shadow 180ms ease'
+                  : 'none'
+
+              const classNames = [
+                'tile-card',
+                'truck-piece',
+                isInteractive ? 'is-movable' : '',
+                selectedPieceId === piece.id ? 'is-selected' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')
 
               return (
                 <button
                   key={piece.id}
                   type="button"
-                  className={isInteractive ? 'tile-card is-movable truck-piece' : 'tile-card truck-piece'}
+                  className={classNames}
                   disabled={!isInteractive}
                   style={{
                     width: `calc(${size.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${size.width} - 1) * var(--board-gap))`,
@@ -119,21 +155,110 @@ export function TruckBoard({
                     top: `calc(${piece.position.y} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height) + var(--board-gap)))`,
                     background: piece.color,
                     color: '#f8fafc',
-                    transition: shouldAnimate
-                      ? 'left 180ms ease, top 180ms ease, box-shadow 180ms ease'
-                      : 'none',
+                    transform: isDragging
+                      ? `translate(${dragDelta.x}px, ${dragDelta.y}px)`
+                      : undefined,
+                    zIndex: isDragging ? 3 : 1,
+                    transition,
                   }}
                   onPointerDown={(event) => {
                     pointerStartRef.current = {
                       x: event.clientX,
                       y: event.clientY,
                     }
+
+                    if (editorMode) {
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      const localX = event.clientX - rect.left
+                      const localY = event.clientY - rect.top
+                      const anchorCellX = Math.max(
+                        0,
+                        Math.min(size.width - 1, Math.floor((localX / rect.width) * size.width)),
+                      )
+                      const anchorCellY = Math.max(
+                        0,
+                        Math.min(size.height - 1, Math.floor((localY / rect.height) * size.height)),
+                      )
+
+                      dragMetaRef.current = {
+                        pieceId: piece.id,
+                        anchorCellX,
+                        anchorCellY,
+                      }
+                      setDraggingPieceId(piece.id)
+                      setDragDelta({ x: 0, y: 0 })
+                      onSelectPiece?.(piece.id)
+                      event.currentTarget.setPointerCapture(event.pointerId)
+                    }
+                  }}
+                  onPointerMove={(event) => {
+                    if (!editorMode || draggingPieceId !== piece.id) {
+                      return
+                    }
+
+                    const start = pointerStartRef.current
+                    if (!start) {
+                      return
+                    }
+
+                    setDragDelta({
+                      x: event.clientX - start.x,
+                      y: event.clientY - start.y,
+                    })
                   }}
                   onPointerUp={(event) => {
                     const start = pointerStartRef.current
                     pointerStartRef.current = null
 
-                    if (!start || disabled) {
+                    if (!start) {
+                      return
+                    }
+
+                    if (editorMode) {
+                      onSelectPiece?.(piece.id)
+                      const dragMeta = dragMetaRef.current
+                      let droppedOnCell = false
+
+                      if (
+                        dragMeta &&
+                        dragMeta.pieceId === piece.id &&
+                        onMovePieceToPosition
+                      ) {
+                        const hitElements = document.elementsFromPoint(
+                          event.clientX,
+                          event.clientY,
+                        )
+                        const hitCell = hitElements.find(
+                          (element) =>
+                            element instanceof HTMLElement &&
+                            element.dataset.boardCell === 'true',
+                        )
+
+                        if (hitCell instanceof HTMLElement) {
+                          const cellX = Number(hitCell.dataset.cellX)
+                          const cellY = Number(hitCell.dataset.cellY)
+                          droppedOnCell = true
+                          onMovePieceToPosition(piece.id, {
+                            x: cellX - dragMeta.anchorCellX,
+                            y: cellY - dragMeta.anchorCellY,
+                          })
+                        }
+                      }
+
+                      dragMetaRef.current = null
+                      if (droppedOnCell) {
+                        window.requestAnimationFrame(() => {
+                          setDraggingPieceId(null)
+                          setDragDelta({ x: 0, y: 0 })
+                        })
+                      } else {
+                        setDraggingPieceId(null)
+                        setDragDelta({ x: 0, y: 0 })
+                      }
+                      return
+                    }
+
+                    if (disabled) {
                       return
                     }
 
@@ -167,18 +292,24 @@ export function TruckBoard({
                       onMovePiece(piece.id, fallbackDirection)
                     }
                   }}
+                  onPointerCancel={() => {
+                    pointerStartRef.current = null
+                    dragMetaRef.current = null
+                    setDraggingPieceId(null)
+                    setDragDelta({ x: 0, y: 0 })
+                  }}
                 >
                   <span>{piece.label}</span>
-                  {isInteractive && canMoveLeft ? (
+                  {!editorMode && canMoveLeft ? (
                     <span className="truck-move-hint truck-move-hint-left" aria-hidden="true" />
                   ) : null}
-                  {isInteractive && canMoveRight ? (
+                  {!editorMode && canMoveRight ? (
                     <span className="truck-move-hint truck-move-hint-right" aria-hidden="true" />
                   ) : null}
-                  {isInteractive && canMoveUp ? (
+                  {!editorMode && canMoveUp ? (
                     <span className="truck-move-hint truck-move-hint-up" aria-hidden="true" />
                   ) : null}
-                  {isInteractive && canMoveDown ? (
+                  {!editorMode && canMoveDown ? (
                     <span className="truck-move-hint truck-move-hint-down" aria-hidden="true" />
                   ) : null}
                 </button>

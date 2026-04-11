@@ -1,4 +1,4 @@
-export type GameModeId = 'fifteen' | 'hakoiri' | 'truck'
+export type GameModeId = 'fifteen' | 'hakoiri' | 'truck' | 'truck-edit'
 
 interface GameModeMenuProps {
   selectedMode: GameModeId
@@ -9,6 +9,7 @@ const gameModes: Array<{ id: GameModeId; label: string }> = [
   { id: 'fifteen', label: '15パズル' },
   { id: 'hakoiri', label: '箱入り娘' },
   { id: 'truck', label: 'トラックパズル' },
+  { id: 'truck-edit', label: 'トラックエディット' },
 ]
 
 export function GameModeMenu({

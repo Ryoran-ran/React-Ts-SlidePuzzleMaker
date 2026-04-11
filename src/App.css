@@ -257,6 +257,7 @@
 .mode-layout {
   width: 100%;
   height: 100%;
+  min-height: 0;
   display: flex;
   gap: 18px;
   align-items: stretch;
@@ -290,6 +291,19 @@
   font-size: clamp(0.82rem, 1.8vmin, 1rem);
 }
 
+.editor-banner {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  margin: 0;
+  border: 1px solid rgba(30, 64, 175, 0.18);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.94), rgba(219, 234, 254, 0.92));
+  color: #1e3a8a;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .board-stage {
   width: 100%;
   display: flex;
@@ -300,11 +314,14 @@
 .mode-sidebar {
   width: 220px;
   flex: 0 0 220px;
+  min-height: 0;
   display: flex;
 }
 
 .side-panel {
   width: 100%;
+  height: 100%;
+  max-height: 100%;
   border: 1px solid rgba(112, 85, 62, 0.14);
   background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
   border-radius: 24px;
@@ -313,6 +330,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow: auto;
 }
 
 .side-label {
@@ -351,6 +369,17 @@
   color: var(--ink);
   border-radius: 12px;
   padding: 8px 10px;
+}
+
+.size-field input[type='text'],
+.size-field input[type='color'],
+.size-field textarea {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font: inherit;
 }
 
 .size-field input[type='range'] {
@@ -646,6 +675,53 @@
   letter-spacing: 0.04em;
 }
 
+.truck-piece.is-selected {
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 23, 42, 0.35),
+    0 12px 26px rgba(15, 23, 42, 0.2);
+}
+
+.editor-divider {
+  width: 100%;
+  height: 1px;
+  background: rgba(112, 85, 62, 0.14);
+}
+
+.editor-inline-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.editor-inline-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor-move-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-move-grid .mode-button {
+  border-radius: 12px;
+  padding: 8px 0;
+}
+
+.editor-checkbox-field input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
+.editor-json {
+  min-height: 140px;
+  resize: vertical;
+}
+
 .truck-move-hint {
   position: absolute;
   width: 0;
@@ -766,8 +842,17 @@
     font-size: 0.82rem;
   }
 
+  .editor-banner {
+    width: 100%;
+    font-size: 0.82rem;
+  }
+
   .play-stats .side-count {
     white-space: nowrap;
+  }
+
+  .editor-inline-fields {
+    grid-template-columns: 1fr;
   }
 
   .mode-layout {
