@@ -6,10 +6,12 @@ import {
   moveTileTowardEmpty,
 } from '../game/rules/fifteen'
 import { shuffleFifteenPuzzle } from '../game/shuffle/fifteenShuffle'
+import { fifteenCatalog } from '../shared/catalog/fifteenCatalog'
 import { usePlayTimer } from '../shared/hooks/usePlayTimer'
 import { useUndoRedoState } from '../shared/hooks/useUndoRedoState'
 import { ClearOverlay } from '../shared/ui/ClearOverlay'
 import { PlayStats } from '../shared/ui/PlayStats'
+import { PuzzleCatalog } from '../shared/ui/PuzzleCatalog'
 import { ResetButton } from '../shared/ui/ResetButton'
 import { UndoRedoControls } from '../shared/ui/UndoRedoControls'
 import { FifteenPuzzleBoard } from '../ui/FifteenPuzzleBoard'
@@ -26,6 +28,9 @@ export function FifteenPuzzleMode({
   const [showClearEffect, setShowClearEffect] = useState(false)
   const [boardSize, setBoardSize] = useState({ width: 4, height: 4 })
   const [boardScale, setBoardScale] = useState(1)
+  const [selectedProblemId, setSelectedProblemId] = useState<string | undefined>(
+    'fifteen-normal-4x4',
+  )
   const motionSettings = defaultPuzzleMotionSettings
   const puzzle = history.present
   const isSolved = isFifteenPuzzleSolved(puzzle)
@@ -70,6 +75,20 @@ export function FifteenPuzzleMode({
     suppressNextClearEffectRef.current = true
     timer.reset()
     history.reset(nextPuzzle)
+  }
+
+  const selectProblem = (problemId: string) => {
+    const selected = fifteenCatalog.find((entry) => entry.id === problemId)
+    if (!selected) {
+      return
+    }
+
+    setSelectedProblemId(problemId)
+    setBoardSize({
+      width: selected.puzzle.board.width,
+      height: selected.puzzle.board.height,
+    })
+    resetToBoardSize(selected.puzzle.board.width, selected.puzzle.board.height)
   }
 
   return (
@@ -137,6 +156,11 @@ export function FifteenPuzzleMode({
             <p className="side-status">
               状態: {isSolved ? 'クリア' : 'プレイ中'}
             </p>
+            <PuzzleCatalog
+              entries={fifteenCatalog}
+              selectedId={selectedProblemId}
+              onSelect={selectProblem}
+            />
             <div className="size-editor">
               <label className="size-field">
                 <span>横</span>
@@ -145,6 +169,7 @@ export function FifteenPuzzleMode({
                   onChange={(event) => {
                     const width = Number(event.target.value)
                     setBoardSize((current) => ({ ...current, width }))
+                    setSelectedProblemId(undefined)
                     resetToBoardSize(width, boardSize.height)
                   }}
                 >
@@ -163,6 +188,7 @@ export function FifteenPuzzleMode({
                   onChange={(event) => {
                     const height = Number(event.target.value)
                     setBoardSize((current) => ({ ...current, height }))
+                    setSelectedProblemId(undefined)
                     resetToBoardSize(boardSize.width, height)
                   }}
                 >
