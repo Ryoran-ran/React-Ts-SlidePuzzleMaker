@@ -10,12 +10,14 @@ interface FifteenPuzzleBoardProps {
   puzzle: TilePuzzleDefinition
   onMovePiece: (pieceId: string) => void
   motionSettings: PuzzleMotionSettings
+  disabled?: boolean
 }
 
 export function FifteenPuzzleBoard({
   puzzle,
   onMovePiece,
   motionSettings,
+  disabled = false,
 }: FifteenPuzzleBoardProps) {
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
   const { width, height } = puzzle.board
@@ -66,13 +68,14 @@ export function FifteenPuzzleBoard({
           <div className="tile-layer">
             {puzzle.pieces.map((piece) => {
               const isMovable = canMoveTile(piece, puzzle.emptyCell, puzzle.pieces)
+              const isInteractive = isMovable && !disabled
 
               return (
                 <button
                   key={piece.id}
                   type="button"
-                  className={isMovable ? 'tile-card is-movable' : 'tile-card'}
-                  disabled={!isMovable}
+                  className={isInteractive ? 'tile-card is-movable' : 'tile-card'}
+                  disabled={!isInteractive}
                   style={{
                     width: `calc((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width))`,
                     height: `calc((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height))`,
@@ -93,6 +96,10 @@ export function FifteenPuzzleBoard({
                     pointerStartRef.current = null
 
                     if (!start) {
+                      return
+                    }
+
+                    if (disabled) {
                       return
                     }
 

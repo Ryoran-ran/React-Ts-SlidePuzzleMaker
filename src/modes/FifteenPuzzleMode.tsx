@@ -56,6 +56,7 @@ export function FifteenPuzzleMode() {
           <FifteenPuzzleBoard
             puzzle={puzzle}
             motionSettings={motionSettings}
+            disabled={isSolved}
             onMovePiece={(pieceId) =>
               applyNextPuzzle((current) => moveTileTowardEmpty(current, pieceId))
             }
@@ -69,6 +70,9 @@ export function FifteenPuzzleMode() {
             <p className="side-label">15 Puzzle Mode</p>
             <p className="side-status">
               状態: {isSolved ? 'クリア' : 'プレイ中'}
+            </p>
+            <p className="side-count">
+              手数: {history.moveCount}
             </p>
             <UndoRedoControls
               canUndo={history.canUndo}

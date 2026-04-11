@@ -74,6 +74,12 @@
   font-weight: 700;
 }
 
+.side-count {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .mode-button {
   border: 1px solid rgba(112, 85, 62, 0.14);
   background: linear-gradient(180deg, #fbf8f1, #efe5d4);

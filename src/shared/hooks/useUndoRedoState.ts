@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getMoveCount } from '../history/getMoveCount'
 
 interface UndoRedoState<T> {
   past: T[]
@@ -9,6 +10,7 @@ interface UndoRedoState<T> {
 interface UndoRedoActions<T> {
   canUndo: boolean
   canRedo: boolean
+  moveCount: number
   present: T
   push: (next: T) => void
   reset: (next: T) => void
@@ -83,6 +85,7 @@ export function useUndoRedoState<T>(
   return {
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
+    moveCount: getMoveCount(state.past.length),
     present: state.present,
     push,
     reset,
