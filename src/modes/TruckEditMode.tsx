@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { truckCatalog, truckPuzzle } from '../game/puzzles/truck'
 import { defaultPuzzleMotionSettings } from '../game/settings'
 import type {
@@ -279,6 +279,7 @@ function findFirstAvailablePosition(
 }
 
 export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
+  const importFileInputRef = useRef<HTMLInputElement | null>(null)
   const [selectedProblemId, setSelectedProblemId] = useState<string | undefined>(
     truckCatalog[0].id,
   )
@@ -636,14 +637,14 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     setEditorMessage('JSONファイルをダウンロードしました。')
   }
 
-  const importEditorPuzzle = () => {
-    if (!serializedText.trim()) {
+  const importEditorPuzzleFromText = (rawText: string) => {
+    if (!rawText.trim()) {
       setEditorMessage('インポートするJSONを入力してください。')
       return
     }
 
     try {
-      const parsed = JSON.parse(serializedText)
+      const parsed = JSON.parse(rawText)
       const { puzzle, reservePieces: importedReserve } = normalizeImportedPayload(parsed)
       const validation = validateEditorState(puzzle, importedReserve)
       if (!validation.ok) {
@@ -666,6 +667,33 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
       setEditorMessage('JSONをインポートしました。')
     } catch {
       setEditorMessage('JSONの読み込みに失敗しました。')
+    }
+  }
+
+  const importEditorPuzzle = () => {
+    importEditorPuzzleFromText(serializedText)
+  }
+
+  const openImportFilePicker = () => {
+    importFileInputRef.current?.click()
+  }
+
+  const importEditorPuzzleFromFile = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) {
+      return
+    }
+
+    try {
+      const text = await file.text()
+      setSerializedText(text)
+      importEditorPuzzleFromText(text)
+    } catch {
+      setEditorMessage('ファイルの読み込みに失敗しました。')
+    } finally {
+      event.target.value = ''
     }
   }
 
@@ -887,7 +915,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                   <button type="button" className="mode-button" onClick={() => void exportEditorPuzzle()}>
                     エクスポート
                   </button>
-                  <button type="button" className="mode-button" onClick={importEditorPuzzle}>
+                  <button type="button" className="mode-button" onClick={openImportFilePicker}>
                     インポート
                   </button>
                   <button type="button" className="mode-button" onClick={startTestPlay}>
@@ -1170,6 +1198,17 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 placeholder="ここにJSONを貼り付けてインポート、またはエクスポート結果を確認"
               />
             </label>
+            <button type="button" className="mode-button" onClick={importEditorPuzzle}>
+              テキストをインポート
+            </button>
+
+            <input
+              ref={importFileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={importEditorPuzzleFromFile}
+              style={{ display: 'none' }}
+            />
 
             {editorMessage ? <p className="side-count">{editorMessage}</p> : null}
           </div>
