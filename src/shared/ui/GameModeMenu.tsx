@@ -1,0 +1,38 @@
+export type GameModeId = 'fifteen' | 'hakoiri'
+
+interface GameModeMenuProps {
+  selectedMode: GameModeId
+  onSelectMode: (mode: GameModeId) => void
+}
+
+const gameModes: Array<{ id: GameModeId; label: string }> = [
+  { id: 'fifteen', label: '15パズル' },
+  { id: 'hakoiri', label: '箱入り娘' },
+]
+
+export function GameModeMenu({
+  selectedMode,
+  onSelectMode,
+}: GameModeMenuProps) {
+  return (
+    <aside className="app-menu">
+      <div className="menu-card">
+        <p className="side-label">Puzzle Mode</p>
+        <div className="menu-list">
+          {gameModes.map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              className={
+                selectedMode === mode.id ? 'menu-button active' : 'menu-button'
+              }
+              onClick={() => onSelectMode(mode.id)}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </aside>
+  )
+}
