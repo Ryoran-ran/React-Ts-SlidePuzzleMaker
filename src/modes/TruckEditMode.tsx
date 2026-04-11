@@ -7,7 +7,6 @@ import type {
   TruckPuzzleDefinition,
 } from '../game/truck/types'
 import {
-  canMoveTruckPiece,
   isTruckPuzzleSolved,
   moveTruckPiece,
   truckPuzzleRule,
@@ -384,27 +383,6 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     setSelectedSource('board')
     setSelectedPieceId(next.pieces[0]?.id ?? '')
     setEditorMessage('編集内容を初期化しました。')
-  }
-
-  const moveSelectedBoardPiece = (direction: { x: number; y: number }) => {
-    if (selectedSource !== 'board') {
-      setEditorMessage('盤面上の駒を選択してください。')
-      return
-    }
-
-    const piece = editorPuzzle.pieces.find((item) => item.id === selectedPieceId)
-    if (!piece) {
-      setEditorMessage('駒を選択してください。')
-      return
-    }
-
-    if (!canMoveTruckPiece(editorPuzzle, piece, direction)) {
-      setEditorMessage('その方向には移動できません。')
-      return
-    }
-
-    const nextPuzzle = moveTruckPiece(editorPuzzle, piece.id, direction)
-    applyEditorState(nextPuzzle, reservePieces)
   }
 
   const updateSelectedPiece = (updater: (piece: TruckPiece) => TruckPiece) => {
@@ -1062,19 +1040,6 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
               </button>
               <button type="button" className="mode-button" onClick={removeSelectedPiece}>駒を削除</button>
             </div>
-
-            {selectedSource === 'board' ? (
-              <div className="editor-move-grid" role="group" aria-label="駒移動">
-                <span />
-                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 0, y: -1 })}>↑</button>
-                <span />
-                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: -1, y: 0 })}>←</button>
-                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 1, y: 0 })}>→</button>
-                <span />
-                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 0, y: 1 })}>↓</button>
-                <span />
-              </div>
-            ) : null}
 
             <label className="size-field size-field-wide">
               <span>ラベル</span>
