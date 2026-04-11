@@ -304,6 +304,111 @@
   text-align: center;
 }
 
+.reserve-field {
+  width: min(78svh, calc(100vw - 320px), 720px);
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(30, 64, 175, 0.14);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.92), rgba(219, 234, 254, 0.9));
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.panel-truck-edit .board {
+  --board-size: min(52svh, calc(100vw - 560px), 500px);
+}
+
+.panel-truck-edit .reserve-field {
+  width: min(52svh, calc(100vw - 560px), 500px);
+  padding: 8px;
+}
+
+.panel-truck-edit .editor-banner,
+.panel-truck-edit .bottom-action-bar {
+  width: min(52svh, calc(100vw - 560px), 500px);
+}
+
+.panel-truck-edit .bottom-action-bar {
+  gap: 8px;
+}
+
+.reserve-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
+  width: 100%;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reserve-piece-button {
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 6px 8px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 72px;
+  min-height: 34px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  flex: 0 0 auto;
+}
+
+.reserve-piece-button.active {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 8px 16px rgba(15, 23, 42, 0.16);
+}
+
+.reserve-piece-button[data-orientation='horizontal'][data-length='2'] {
+  width: 88px;
+}
+
+.reserve-piece-button[data-orientation='horizontal'][data-length='3'] {
+  width: 124px;
+}
+
+.reserve-piece-button[data-orientation='horizontal'][data-length='4'] {
+  width: 160px;
+}
+
+.reserve-piece-button[data-orientation='vertical'][data-length='2'] {
+  width: 46px;
+  min-height: 58px;
+}
+
+.reserve-piece-button[data-orientation='vertical'][data-length='3'] {
+  width: 46px;
+  min-height: 74px;
+}
+
+.reserve-piece-button[data-orientation='vertical'][data-length='4'] {
+  width: 46px;
+  min-height: 90px;
+}
+
+.reserve-piece-label {
+  line-height: 1;
+}
+
+.reserve-piece-meta {
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.1;
+  opacity: 0.92;
+}
+
 .board-stage {
   width: 100%;
   display: flex;
@@ -845,6 +950,38 @@
   .editor-banner {
     width: 100%;
     font-size: 0.82rem;
+  }
+
+  .reserve-field {
+    width: 100%;
+  }
+
+  .reserve-piece-button[data-orientation='horizontal'][data-length='2'] {
+    width: 72px;
+  }
+
+  .reserve-piece-button[data-orientation='horizontal'][data-length='3'] {
+    width: 96px;
+  }
+
+  .reserve-piece-button[data-orientation='horizontal'][data-length='4'] {
+    width: 120px;
+  }
+
+  .reserve-piece-button[data-orientation='vertical'][data-length='2'] {
+    min-height: 62px;
+  }
+
+  .reserve-piece-button[data-orientation='vertical'][data-length='3'] {
+    min-height: 86px;
+  }
+
+  .reserve-piece-button[data-orientation='vertical'][data-length='4'] {
+    min-height: 110px;
+  }
+
+  .panel-truck-edit .board {
+    --board-size: min(calc(100vw - 40px), 46svh);
   }
 
   .play-stats .side-count {

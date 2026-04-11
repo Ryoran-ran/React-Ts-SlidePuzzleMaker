@@ -12,6 +12,11 @@ interface TruckBoardProps {
   selectedPieceId?: string
   onSelectPiece?: (pieceId: string) => void
   onMovePieceToPosition?: (pieceId: string, position: { x: number; y: number }) => void
+  onDropPieceToCell?: (
+    pieceId: string,
+    source: 'board' | 'reserve',
+    position: { x: number; y: number },
+  ) => void
 }
 
 function getPieceSize(piece: TruckPiece): { width: number; height: number } {
@@ -29,6 +34,7 @@ export function TruckBoard({
   selectedPieceId,
   onSelectPiece,
   onMovePieceToPosition,
+  onDropPieceToCell,
 }: TruckBoardProps) {
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
   const dragMetaRef = useRef<{
@@ -109,6 +115,25 @@ export function TruckBoard({
                   data-board-cell="true"
                   data-cell-x={x}
                   data-cell-y={y}
+                  onDragOver={(event) => {
+                    if (editorMode) {
+                      event.preventDefault()
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (!editorMode || !onDropPieceToCell) {
+                      return
+                    }
+
+                    event.preventDefault()
+                    const pieceId = event.dataTransfer.getData('application/x-truck-piece-id')
+                    const source = event.dataTransfer.getData('application/x-truck-piece-source')
+                    if (!pieceId || (source !== 'board' && source !== 'reserve')) {
+                      return
+                    }
+
+                    onDropPieceToCell(pieceId, source, { x, y })
+                  }}
                 />
               )
             })}
@@ -148,6 +173,7 @@ export function TruckBoard({
                   type="button"
                   className={classNames}
                   disabled={!isInteractive}
+                  draggable={editorMode}
                   style={{
                     width: `calc(${size.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${size.width} - 1) * var(--board-gap))`,
                     height: `calc(${size.height} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height)) + (${size.height} - 1) * var(--board-gap))`,
@@ -297,6 +323,15 @@ export function TruckBoard({
                     dragMetaRef.current = null
                     setDraggingPieceId(null)
                     setDragDelta({ x: 0, y: 0 })
+                  }}
+                  onDragStart={(event) => {
+                    if (!editorMode) {
+                      return
+                    }
+
+                    event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
+                    event.dataTransfer.setData('application/x-truck-piece-source', 'board')
+                    event.dataTransfer.effectAllowed = 'move'
                   }}
                 >
                   <span>{piece.label}</span>

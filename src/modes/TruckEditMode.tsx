@@ -6,7 +6,11 @@ import type {
   TruckPiece,
   TruckPuzzleDefinition,
 } from '../game/truck/types'
-import { canMoveTruckPiece, moveTruckPiece, truckPuzzleRule } from '../game/rules/truck'
+import {
+  canMoveTruckPiece,
+  moveTruckPiece,
+  truckPuzzleRule,
+} from '../game/rules/truck'
 import type { PuzzleCatalogEntry } from '../shared/catalog/types'
 import { PuzzleCatalog } from '../shared/ui/PuzzleCatalog'
 import { TruckBoard } from '../ui/TruckBoard'
@@ -18,6 +22,13 @@ interface TruckEditModeProps {
 interface ValidationResult {
   ok: boolean
   message?: string
+}
+
+type PieceSource = 'board' | 'reserve'
+
+interface ImportPayload {
+  puzzle: TruckPuzzleDefinition
+  reservePieces: TruckPiece[]
 }
 
 function cloneTruckPuzzle(puzzle: TruckPuzzleDefinition): TruckPuzzleDefinition {
@@ -33,13 +44,39 @@ function cloneTruckPuzzle(puzzle: TruckPuzzleDefinition): TruckPuzzleDefinition 
   }
 }
 
+function cloneTruckPiece(piece: TruckPiece): TruckPiece {
+  return {
+    ...piece,
+    position: { ...piece.position },
+  }
+}
+
 function getPieceSize(piece: TruckPiece): { width: number; height: number } {
   return piece.orientation === 'horizontal'
     ? { width: piece.length, height: 1 }
     : { width: 1, height: piece.length }
 }
 
-function validateTruckPuzzle(puzzle: TruckPuzzleDefinition): ValidationResult {
+function validatePieceCommon(piece: TruckPiece): ValidationResult {
+  if (!piece.id) {
+    return { ok: false, message: '空の駒IDは使えません。' }
+  }
+
+  if (!Number.isInteger(piece.length) || piece.length < 2 || piece.length > 4) {
+    return { ok: false, message: `駒 ${piece.id} の長さは 2〜4 にしてください。` }
+  }
+
+  if (piece.orientation !== 'horizontal' && piece.orientation !== 'vertical') {
+    return { ok: false, message: `駒 ${piece.id} の向きが不正です。` }
+  }
+
+  return { ok: true }
+}
+
+function validateEditorState(
+  puzzle: TruckPuzzleDefinition,
+  reservePieces: TruckPiece[],
+): ValidationResult {
   if (
     !Number.isInteger(puzzle.board.width) ||
     !Number.isInteger(puzzle.board.height) ||
@@ -59,7 +96,7 @@ function validateTruckPuzzle(puzzle: TruckPuzzleDefinition): ValidationResult {
     return { ok: false, message: 'ゴール行が盤面外です。' }
   }
 
-  if (puzzle.pieces.length === 0) {
+  if (puzzle.pieces.length === 0 && reservePieces.length === 0) {
     return { ok: false, message: '最低1つは駒が必要です。' }
   }
 
@@ -67,22 +104,15 @@ function validateTruckPuzzle(puzzle: TruckPuzzleDefinition): ValidationResult {
   const occupied = new Set<string>()
 
   for (const piece of puzzle.pieces) {
-    if (!piece.id) {
-      return { ok: false, message: '空の駒IDは使えません。' }
+    const common = validatePieceCommon(piece)
+    if (!common.ok) {
+      return common
     }
 
     if (idSet.has(piece.id)) {
       return { ok: false, message: `駒IDが重複しています: ${piece.id}` }
     }
     idSet.add(piece.id)
-
-    if (!Number.isInteger(piece.length) || piece.length < 2 || piece.length > 4) {
-      return { ok: false, message: `駒 ${piece.id} の長さは 2〜4 にしてください。` }
-    }
-
-    if (piece.orientation !== 'horizontal' && piece.orientation !== 'vertical') {
-      return { ok: false, message: `駒 ${piece.id} の向きが不正です。` }
-    }
 
     if (!Number.isInteger(piece.position.x) || !Number.isInteger(piece.position.y)) {
       return { ok: false, message: `駒 ${piece.id} の座標は整数で指定してください。` }
@@ -109,65 +139,104 @@ function validateTruckPuzzle(puzzle: TruckPuzzleDefinition): ValidationResult {
     }
   }
 
-  const goalPieces = puzzle.pieces.filter((piece) => piece.isGoal)
-  if (goalPieces.length !== 1) {
-    return { ok: false, message: 'ゴール駒は1つだけ指定してください。' }
+  for (const piece of reservePieces) {
+    const common = validatePieceCommon(piece)
+    if (!common.ok) {
+      return common
+    }
+
+    if (idSet.has(piece.id)) {
+      return { ok: false, message: `駒IDが重複しています: ${piece.id}` }
+    }
+    idSet.add(piece.id)
+
+    if (piece.isGoal) {
+      return { ok: false, message: 'ゴール駒は待機フィールドに置けません。' }
+    }
   }
 
-  if (goalPieces[0].orientation !== 'horizontal') {
+  const boardGoalPieces = puzzle.pieces.filter((piece) => piece.isGoal)
+  if (boardGoalPieces.length !== 1) {
+    return { ok: false, message: '盤面上にゴール駒を1つだけ配置してください。' }
+  }
+
+  if (boardGoalPieces[0].orientation !== 'horizontal') {
     return { ok: false, message: 'ゴール駒は横向きにしてください。' }
   }
 
   return { ok: true }
 }
 
-function normalizeImportedPuzzle(input: unknown): TruckPuzzleDefinition {
+function normalizePiece(input: unknown, index: number): TruckPiece {
+  if (typeof input !== 'object' || input === null) {
+    throw new Error(`pieces[${index}] の形式が不正です。`)
+  }
+
+  const item = input as Partial<TruckPiece>
+  const orientation = item.orientation === 'vertical' ? 'vertical' : 'horizontal'
+
+  return {
+    id: typeof item.id === 'string' ? item.id : `piece-${index + 1}`,
+    label: typeof item.label === 'string' ? item.label : `P${index + 1}`,
+    position: {
+      x: Number(item.position?.x ?? 0),
+      y: Number(item.position?.y ?? 0),
+    },
+    length: Number(item.length),
+    orientation,
+    color: typeof item.color === 'string' ? item.color : '#2563eb',
+    isGoal: Boolean(item.isGoal),
+  }
+}
+
+function normalizeImportedPayload(input: unknown): ImportPayload {
   if (typeof input !== 'object' || input === null) {
     throw new Error('JSONの形式が不正です。')
   }
 
-  const source = input as Partial<TruckPuzzleDefinition>
-  const rawPieces = Array.isArray(source.pieces) ? source.pieces : null
+  const source = input as Partial<TruckPuzzleDefinition> & {
+    reservePieces?: unknown
+    puzzle?: unknown
+  }
 
-  if (!source.board || typeof source.board !== 'object' || !rawPieces) {
+  const payloadSource =
+    source.puzzle && typeof source.puzzle === 'object'
+      ? (source.puzzle as Partial<TruckPuzzleDefinition> & { reservePieces?: unknown })
+      : source
+
+  const rawPieces = Array.isArray(payloadSource.pieces) ? payloadSource.pieces : null
+  if (!payloadSource.board || typeof payloadSource.board !== 'object' || !rawPieces) {
     throw new Error('board / pieces を含むJSONを指定してください。')
   }
 
-  const board = {
-    width: Number((source.board as { width?: unknown }).width),
-    height: Number((source.board as { height?: unknown }).height),
+  const puzzle: TruckPuzzleDefinition = {
+    id: typeof payloadSource.id === 'string' ? payloadSource.id : 'truck-custom',
+    title: typeof payloadSource.title === 'string' ? payloadSource.title : 'カスタムトラック',
+    board: {
+      width: Number((payloadSource.board as { width?: unknown }).width),
+      height: Number((payloadSource.board as { height?: unknown }).height),
+    },
+    pieces: rawPieces.map((piece, index) => normalizePiece(piece, index)),
+    goalRow: Number(payloadSource.goalRow),
+    rule: truckPuzzleRule,
   }
 
-  const pieces: TruckPiece[] = rawPieces.map((piece, index) => {
-    if (typeof piece !== 'object' || piece === null) {
-      throw new Error(`pieces[${index}] の形式が不正です。`)
-    }
+  const rawReserve = Array.isArray(payloadSource.reservePieces)
+    ? payloadSource.reservePieces
+    : Array.isArray(source.reservePieces)
+      ? source.reservePieces
+      : []
 
-    const item = piece as Partial<TruckPiece>
-    const orientation = item.orientation === 'vertical' ? 'vertical' : 'horizontal'
-
+  const reservePieces = rawReserve.map((piece, index) => {
+    const normalized = normalizePiece(piece, index)
     return {
-      id: typeof item.id === 'string' ? item.id : `piece-${index + 1}`,
-      label: typeof item.label === 'string' ? item.label : `P${index + 1}`,
-      position: {
-        x: Number(item.position?.x),
-        y: Number(item.position?.y),
-      },
-      length: Number(item.length),
-      orientation,
-      color: typeof item.color === 'string' ? item.color : '#2563eb',
-      isGoal: Boolean(item.isGoal),
+      ...normalized,
+      isGoal: false,
+      position: { x: 0, y: 0 },
     }
   })
 
-  return {
-    id: typeof source.id === 'string' ? source.id : 'truck-custom',
-    title: typeof source.title === 'string' ? source.title : 'カスタムトラック',
-    board,
-    pieces,
-    goalRow: Number(source.goalRow),
-    rule: truckPuzzleRule,
-  }
+  return { puzzle, reservePieces }
 }
 
 function findFirstAvailablePosition(
@@ -217,33 +286,57 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
   const [editorPuzzle, setEditorPuzzle] = useState<TruckPuzzleDefinition>(
     cloneTruckPuzzle(truckPuzzle),
   )
-  const [selectedEditorPieceId, setSelectedEditorPieceId] = useState<string>(
+  const [reservePieces, setReservePieces] = useState<TruckPiece[]>([])
+  const [selectedSource, setSelectedSource] = useState<PieceSource>('board')
+  const [selectedPieceId, setSelectedPieceId] = useState<string>(
     truckPuzzle.pieces[0]?.id ?? '',
   )
   const [serializedText, setSerializedText] = useState('')
   const [editorMessage, setEditorMessage] = useState<string | null>(null)
 
-  const selectedEditorPiece = useMemo(
-    () => editorPuzzle.pieces.find((piece) => piece.id === selectedEditorPieceId),
-    [editorPuzzle.pieces, selectedEditorPieceId],
+  const selectedPiece = useMemo(() => {
+    if (selectedSource === 'board') {
+      return editorPuzzle.pieces.find((piece) => piece.id === selectedPieceId)
+    }
+    return reservePieces.find((piece) => piece.id === selectedPieceId)
+  }, [editorPuzzle.pieces, reservePieces, selectedPieceId, selectedSource])
+
+  const boardPieceIds = useMemo(
+    () => new Set(editorPuzzle.pieces.map((piece) => piece.id)),
+    [editorPuzzle.pieces],
   )
 
-  const applyEditorPuzzle = (
-    next: TruckPuzzleDefinition,
+  const applyEditorState = (
+    nextPuzzle: TruckPuzzleDefinition,
+    nextReservePieces: TruckPiece[],
     message: string | null = null,
   ): boolean => {
-    const validation = validateTruckPuzzle(next)
+    const validation = validateEditorState(nextPuzzle, nextReservePieces)
     if (!validation.ok) {
       setEditorMessage(validation.message ?? '編集内容が不正です。')
       return false
     }
 
-    setEditorPuzzle(next)
-    setSelectedEditorPieceId((current) => {
-      if (next.pieces.some((piece) => piece.id === current)) {
+    setEditorPuzzle(nextPuzzle)
+    setReservePieces(nextReservePieces)
+    setSelectedPieceId((current) => {
+      if (nextPuzzle.pieces.some((piece) => piece.id === current)) {
+        setSelectedSource('board')
         return current
       }
-      return next.pieces[0]?.id ?? ''
+      if (nextReservePieces.some((piece) => piece.id === current)) {
+        setSelectedSource('reserve')
+        return current
+      }
+      if (nextPuzzle.pieces.length > 0) {
+        setSelectedSource('board')
+        return nextPuzzle.pieces[0].id
+      }
+      if (nextReservePieces.length > 0) {
+        setSelectedSource('reserve')
+        return nextReservePieces[0].id
+      }
+      return ''
     })
     setEditorMessage(message)
     return true
@@ -259,7 +352,9 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
 
     setSelectedProblemId(problemId)
     setEditorPuzzle(basePuzzle)
-    setSelectedEditorPieceId(basePuzzle.pieces[0]?.id ?? '')
+    setReservePieces([])
+    setSelectedSource('board')
+    setSelectedPieceId(basePuzzle.pieces[0]?.id ?? '')
     setEditorMessage('コースを読み込みました。')
     setSerializedText('')
     setIsCourseMenuOpen(false)
@@ -276,12 +371,19 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
 
     const next = cloneTruckPuzzle(sourcePuzzle)
     setEditorPuzzle(next)
-    setSelectedEditorPieceId(next.pieces[0]?.id ?? '')
+    setReservePieces([])
+    setSelectedSource('board')
+    setSelectedPieceId(next.pieces[0]?.id ?? '')
     setEditorMessage('編集内容を初期化しました。')
   }
 
-  const moveSelectedEditorPiece = (direction: { x: number; y: number }) => {
-    const piece = selectedEditorPiece
+  const moveSelectedBoardPiece = (direction: { x: number; y: number }) => {
+    if (selectedSource !== 'board') {
+      setEditorMessage('盤面上の駒を選択してください。')
+      return
+    }
+
+    const piece = editorPuzzle.pieces.find((item) => item.id === selectedPieceId)
     if (!piece) {
       setEditorMessage('駒を選択してください。')
       return
@@ -292,31 +394,41 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
       return
     }
 
-    const next = moveTruckPiece(editorPuzzle, piece.id, direction)
-    applyEditorPuzzle(next)
+    const nextPuzzle = moveTruckPiece(editorPuzzle, piece.id, direction)
+    applyEditorState(nextPuzzle, reservePieces)
   }
 
   const updateSelectedPiece = (updater: (piece: TruckPiece) => TruckPiece) => {
-    if (!selectedEditorPiece) {
+    if (!selectedPiece) {
       setEditorMessage('駒を選択してください。')
       return
     }
 
-    const next: TruckPuzzleDefinition = {
-      ...editorPuzzle,
-      pieces: editorPuzzle.pieces.map((piece) =>
-        piece.id === selectedEditorPiece.id ? updater(piece) : piece,
-      ),
+    if (selectedSource === 'board') {
+      const nextPuzzle: TruckPuzzleDefinition = {
+        ...editorPuzzle,
+        pieces: editorPuzzle.pieces.map((piece) =>
+          piece.id === selectedPiece.id ? updater(piece) : piece,
+        ),
+      }
+      applyEditorState(nextPuzzle, reservePieces)
+      return
     }
 
-    applyEditorPuzzle(next)
+    const nextReserve = reservePieces.map((piece) =>
+      piece.id === selectedPiece.id
+        ? {
+            ...updater(piece),
+            isGoal: false,
+            position: { x: 0, y: 0 },
+          }
+        : piece,
+    )
+    applyEditorState(editorPuzzle, nextReserve)
   }
 
-  const movePieceToPosition = (
-    pieceId: string,
-    position: { x: number; y: number },
-  ) => {
-    const next: TruckPuzzleDefinition = {
+  const movePieceToPosition = (pieceId: string, position: { x: number; y: number }) => {
+    const nextPuzzle: TruckPuzzleDefinition = {
       ...editorPuzzle,
       pieces: editorPuzzle.pieces.map((piece) =>
         piece.id === pieceId
@@ -328,23 +440,21 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
       ),
     }
 
-    applyEditorPuzzle(next)
+    applyEditorState(nextPuzzle, reservePieces)
   }
 
   const addEditorPiece = () => {
-    const usedIds = new Set(editorPuzzle.pieces.map((piece) => piece.id))
-    let index = editorPuzzle.pieces.length + 1
+    const usedIds = new Set([
+      ...editorPuzzle.pieces.map((piece) => piece.id),
+      ...reservePieces.map((piece) => piece.id),
+    ])
+
+    let index = editorPuzzle.pieces.length + reservePieces.length + 1
     let candidateId = `piece-${index}`
 
     while (usedIds.has(candidateId)) {
       index += 1
       candidateId = `piece-${index}`
-    }
-
-    const position = findFirstAvailablePosition(editorPuzzle, 'horizontal', 2)
-    if (!position) {
-      setEditorMessage('空きスペースがないため駒を追加できません。')
-      return
     }
 
     const nextPiece: TruckPiece = {
@@ -353,41 +463,172 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
       length: 2,
       orientation: 'horizontal',
       color: '#2563eb',
-      position,
+      position: { x: 0, y: 0 },
       isGoal: false,
     }
 
-    const next: TruckPuzzleDefinition = {
-      ...editorPuzzle,
-      pieces: [...editorPuzzle.pieces, nextPiece],
-    }
-
-    if (applyEditorPuzzle(next, '駒を追加しました。')) {
-      setSelectedEditorPieceId(candidateId)
+    const nextReserve = [...reservePieces, nextPiece]
+    if (applyEditorState(editorPuzzle, nextReserve, '駒を待機フィールドへ追加しました。')) {
+      setSelectedSource('reserve')
+      setSelectedPieceId(candidateId)
     }
   }
 
-  const removeSelectedPiece = () => {
-    if (!selectedEditorPiece) {
+  const placeSelectedReservePiece = () => {
+    if (selectedSource !== 'reserve') {
+      setEditorMessage('待機フィールドの駒を選択してください。')
+      return
+    }
+
+    const piece = reservePieces.find((item) => item.id === selectedPieceId)
+    if (!piece) {
       setEditorMessage('駒を選択してください。')
       return
     }
 
-    if (selectedEditorPiece.isGoal) {
-      setEditorMessage('ゴール駒は削除できません。')
+    const position = findFirstAvailablePosition(
+      editorPuzzle,
+      piece.orientation,
+      piece.length,
+    )
+
+    if (!position) {
+      setEditorMessage('盤面に空きがないため配置できません。')
       return
     }
 
-    const next: TruckPuzzleDefinition = {
+    const nextPuzzle: TruckPuzzleDefinition = {
       ...editorPuzzle,
-      pieces: editorPuzzle.pieces.filter((piece) => piece.id !== selectedEditorPiece.id),
+      pieces: [...editorPuzzle.pieces, { ...piece, position }],
+    }
+    const nextReserve = reservePieces.filter((item) => item.id !== piece.id)
+
+    if (applyEditorState(nextPuzzle, nextReserve, '駒を盤面に配置しました。')) {
+      setSelectedSource('board')
+      setSelectedPieceId(piece.id)
+    }
+  }
+
+  const dropPieceToCell = (
+    pieceId: string,
+    source: PieceSource,
+    position: { x: number; y: number },
+  ) => {
+    if (source === 'reserve') {
+      const piece = reservePieces.find((item) => item.id === pieceId)
+      if (!piece) {
+        return
+      }
+
+      const nextPuzzle: TruckPuzzleDefinition = {
+        ...editorPuzzle,
+        pieces: [...editorPuzzle.pieces, { ...piece, position }],
+      }
+      const nextReserve = reservePieces.filter((item) => item.id !== pieceId)
+      if (applyEditorState(nextPuzzle, nextReserve, '待機フィールドから配置しました。')) {
+        setSelectedSource('board')
+        setSelectedPieceId(pieceId)
+      }
+      return
     }
 
-    applyEditorPuzzle(next, '駒を削除しました。')
+    const nextPuzzle: TruckPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.map((piece) =>
+        piece.id === pieceId
+          ? {
+              ...piece,
+              position,
+            }
+          : piece,
+      ),
+    }
+    applyEditorState(nextPuzzle, reservePieces)
+  }
+
+  const dropPieceToReserve = (pieceId: string, source: PieceSource) => {
+    if (source !== 'board') {
+      return
+    }
+
+    const piece = editorPuzzle.pieces.find((item) => item.id === pieceId)
+    if (!piece || piece.isGoal) {
+      return
+    }
+
+    const nextPuzzle: TruckPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.filter((item) => item.id !== pieceId),
+    }
+    const nextReserve = [...reservePieces, { ...piece, position: { x: 0, y: 0 }, isGoal: false }]
+    if (applyEditorState(nextPuzzle, nextReserve, '盤面から待機フィールドへ移動しました。')) {
+      setSelectedSource('reserve')
+      setSelectedPieceId(pieceId)
+    }
+  }
+
+  const moveSelectedBoardPieceToReserve = () => {
+    if (selectedSource !== 'board') {
+      setEditorMessage('盤面上の駒を選択してください。')
+      return
+    }
+
+    const piece = editorPuzzle.pieces.find((item) => item.id === selectedPieceId)
+    if (!piece) {
+      setEditorMessage('駒を選択してください。')
+      return
+    }
+
+    if (piece.isGoal) {
+      setEditorMessage('ゴール駒は待機フィールドへ移動できません。')
+      return
+    }
+
+    const nextPuzzle: TruckPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.filter((item) => item.id !== piece.id),
+    }
+    const nextReserve = [...reservePieces, { ...piece, position: { x: 0, y: 0 }, isGoal: false }]
+
+    if (applyEditorState(nextPuzzle, nextReserve, '駒を待機フィールドへ移動しました。')) {
+      setSelectedSource('reserve')
+      setSelectedPieceId(piece.id)
+    }
+  }
+
+  const removeSelectedPiece = () => {
+    if (!selectedPiece) {
+      setEditorMessage('駒を選択してください。')
+      return
+    }
+
+    if (selectedSource === 'board') {
+      if (selectedPiece.isGoal) {
+        setEditorMessage('ゴール駒は削除できません。')
+        return
+      }
+
+      const nextPuzzle: TruckPuzzleDefinition = {
+        ...editorPuzzle,
+        pieces: editorPuzzle.pieces.filter((piece) => piece.id !== selectedPiece.id),
+      }
+      applyEditorState(nextPuzzle, reservePieces, '盤面の駒を削除しました。')
+      return
+    }
+
+    const nextReserve = reservePieces.filter((piece) => piece.id !== selectedPiece.id)
+    applyEditorState(editorPuzzle, nextReserve, '待機フィールドの駒を削除しました。')
   }
 
   const exportEditorPuzzle = async () => {
-    const serialized = JSON.stringify(editorPuzzle, null, 2)
+    const serialized = JSON.stringify(
+      {
+        ...editorPuzzle,
+        reservePieces,
+      },
+      null,
+      2,
+    )
     setSerializedText(serialized)
 
     if (!navigator.clipboard) {
@@ -411,17 +652,25 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
 
     try {
       const parsed = JSON.parse(serializedText)
-      const imported = normalizeImportedPuzzle(parsed)
-      const validation = validateTruckPuzzle(imported)
+      const { puzzle, reservePieces: importedReserve } = normalizeImportedPayload(parsed)
+      const validation = validateEditorState(puzzle, importedReserve)
       if (!validation.ok) {
         setEditorMessage(validation.message ?? 'インポート内容が不正です。')
         return
       }
 
-      const normalized = cloneTruckPuzzle(imported)
-      setEditorPuzzle(normalized)
-      setSelectedEditorPieceId(normalized.pieces[0]?.id ?? '')
+      setEditorPuzzle(cloneTruckPuzzle(puzzle))
+      setReservePieces(importedReserve.map((piece) => cloneTruckPiece(piece)))
       setSelectedProblemId(undefined)
+      if (puzzle.pieces.length > 0) {
+        setSelectedSource('board')
+        setSelectedPieceId(puzzle.pieces[0].id)
+      } else if (importedReserve.length > 0) {
+        setSelectedSource('reserve')
+        setSelectedPieceId(importedReserve[0].id)
+      } else {
+        setSelectedPieceId('')
+      }
       setEditorMessage('JSONをインポートしました。')
     } catch {
       setEditorMessage('JSONの読み込みに失敗しました。')
@@ -470,7 +719,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
   }
 
   return (
-    <section className="panel">
+    <section className="panel panel-truck-edit">
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
@@ -480,11 +729,67 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 puzzle={editorPuzzle}
                 motionSettings={defaultPuzzleMotionSettings}
                 editorMode
-                selectedPieceId={selectedEditorPieceId}
-                onSelectPiece={(pieceId) => setSelectedEditorPieceId(pieceId)}
+                selectedPieceId={selectedSource === 'board' ? selectedPieceId : undefined}
+                onSelectPiece={(pieceId) => {
+                  setSelectedSource('board')
+                  setSelectedPieceId(pieceId)
+                }}
                 onMovePieceToPosition={movePieceToPosition}
+                onDropPieceToCell={dropPieceToCell}
                 onMovePiece={() => undefined}
               />
+            </div>
+
+            <div
+              className="reserve-field"
+              data-reserve-drop="true"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault()
+                const pieceId = event.dataTransfer.getData('application/x-truck-piece-id')
+                const source = event.dataTransfer.getData('application/x-truck-piece-source')
+                if (!pieceId || (source !== 'board' && source !== 'reserve')) {
+                  return
+                }
+                dropPieceToReserve(pieceId, source)
+              }}
+            >
+              <p className="side-label">待機フィールド</p>
+              <div className="reserve-list">
+                {reservePieces.length === 0 ? (
+                  <p className="side-count">待機中のコマはありません</p>
+                ) : (
+                  reservePieces.map((piece) => (
+                    <button
+                      key={`reserve-${piece.id}`}
+                      type="button"
+                      className={
+                        selectedSource === 'reserve' && selectedPieceId === piece.id
+                          ? 'reserve-piece-button active'
+                          : 'reserve-piece-button'
+                      }
+                      onClick={() => {
+                        setSelectedSource('reserve')
+                        setSelectedPieceId(piece.id)
+                      }}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
+                        event.dataTransfer.setData('application/x-truck-piece-source', 'reserve')
+                        event.dataTransfer.effectAllowed = 'move'
+                      }}
+                      data-orientation={piece.orientation}
+                      data-length={piece.length}
+                      style={{ backgroundColor: piece.color }}
+                    >
+                      <span className="reserve-piece-label">{piece.label}</span>
+                      <span className="reserve-piece-meta">
+                        {piece.orientation === 'horizontal' ? '横' : '縦'} / {piece.length}マス
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
 
             <div className="bottom-action-bar">
@@ -547,10 +852,13 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                   value={editorPuzzle.board.width}
                   onChange={(event) => {
                     const width = Number(event.target.value)
-                    applyEditorPuzzle({
-                      ...editorPuzzle,
-                      board: { ...editorPuzzle.board, width },
-                    })
+                    applyEditorState(
+                      {
+                        ...editorPuzzle,
+                        board: { ...editorPuzzle.board, width },
+                      },
+                      reservePieces,
+                    )
                   }}
                 >
                   {[4, 5, 6, 7, 8].map((value) => (
@@ -561,10 +869,13 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                   value={editorPuzzle.board.height}
                   onChange={(event) => {
                     const height = Number(event.target.value)
-                    applyEditorPuzzle({
-                      ...editorPuzzle,
-                      board: { ...editorPuzzle.board, height },
-                    })
+                    applyEditorState(
+                      {
+                        ...editorPuzzle,
+                        board: { ...editorPuzzle.board, height },
+                      },
+                      reservePieces,
+                    )
                   }}
                 >
                   {[4, 5, 6, 7, 8].map((value) => (
@@ -580,10 +891,13 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 value={editorPuzzle.goalRow}
                 onChange={(event) => {
                   const goalRow = Number(event.target.value)
-                  applyEditorPuzzle({
-                    ...editorPuzzle,
-                    goalRow,
-                  })
+                  applyEditorState(
+                    {
+                      ...editorPuzzle,
+                      goalRow,
+                    },
+                    reservePieces,
+                  )
                 }}
               >
                 {Array.from({ length: editorPuzzle.board.height }, (_, index) => (
@@ -597,12 +911,31 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
             <div className="editor-divider" />
 
             <label className="size-field size-field-wide">
+              <span>選択元</span>
+              <select
+                value={selectedSource}
+                onChange={(event) => {
+                  const source = event.target.value as PieceSource
+                  setSelectedSource(source)
+                  if (source === 'board') {
+                    setSelectedPieceId(editorPuzzle.pieces[0]?.id ?? '')
+                  } else {
+                    setSelectedPieceId(reservePieces[0]?.id ?? '')
+                  }
+                }}
+              >
+                <option value="board">盤面</option>
+                <option value="reserve">待機</option>
+              </select>
+            </label>
+
+            <label className="size-field size-field-wide">
               <span>選択中の駒</span>
               <select
-                value={selectedEditorPieceId}
-                onChange={(event) => setSelectedEditorPieceId(event.target.value)}
+                value={selectedPieceId}
+                onChange={(event) => setSelectedPieceId(event.target.value)}
               >
-                {editorPuzzle.pieces.map((piece) => (
+                {(selectedSource === 'board' ? editorPuzzle.pieces : reservePieces).map((piece) => (
                   <option key={`piece-select-${piece.id}`} value={piece.id}>
                     {piece.label} ({piece.id})
                   </option>
@@ -610,22 +943,36 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
               </select>
             </label>
 
-            <div className="editor-move-grid" role="group" aria-label="駒移動">
-              <span />
-              <button type="button" className="mode-button" onClick={() => moveSelectedEditorPiece({ x: 0, y: -1 })}>↑</button>
-              <span />
-              <button type="button" className="mode-button" onClick={() => moveSelectedEditorPiece({ x: -1, y: 0 })}>←</button>
-              <button type="button" className="mode-button" onClick={() => moveSelectedEditorPiece({ x: 1, y: 0 })}>→</button>
-              <span />
-              <button type="button" className="mode-button" onClick={() => moveSelectedEditorPiece({ x: 0, y: 1 })}>↓</button>
-              <span />
+            <div className="editor-inline-actions">
+              <button type="button" className="mode-button" onClick={addEditorPiece}>駒を追加</button>
+              <button
+                type="button"
+                className="mode-button"
+                onClick={selectedSource === 'board' ? moveSelectedBoardPieceToReserve : placeSelectedReservePiece}
+              >
+                {selectedSource === 'board' ? '待機へ移動' : '盤面へ配置'}
+              </button>
+              <button type="button" className="mode-button" onClick={removeSelectedPiece}>駒を削除</button>
             </div>
+
+            {selectedSource === 'board' ? (
+              <div className="editor-move-grid" role="group" aria-label="駒移動">
+                <span />
+                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 0, y: -1 })}>↑</button>
+                <span />
+                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: -1, y: 0 })}>←</button>
+                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 1, y: 0 })}>→</button>
+                <span />
+                <button type="button" className="mode-button" onClick={() => moveSelectedBoardPiece({ x: 0, y: 1 })}>↓</button>
+                <span />
+              </div>
+            ) : null}
 
             <label className="size-field size-field-wide">
               <span>ラベル</span>
               <input
                 type="text"
-                value={selectedEditorPiece?.label ?? ''}
+                value={selectedPiece?.label ?? ''}
                 onChange={(event) => {
                   const value = event.target.value
                   updateSelectedPiece((piece) => ({ ...piece, label: value }))
@@ -637,16 +984,19 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
               <span>駒ID</span>
               <input
                 type="text"
-                value={selectedEditorPiece?.id ?? ''}
+                value={selectedPiece?.id ?? ''}
                 onChange={(event) => {
                   const value = event.target.value.trim()
-                  if (!selectedEditorPiece || !value) {
+                  if (!selectedPiece || !value) {
                     return
                   }
 
-                  const hasConflict = editorPuzzle.pieces.some(
-                    (piece) => piece.id === value && piece.id !== selectedEditorPiece.id,
-                  )
+                  const hasConflict =
+                    boardPieceIds.has(value) && value !== selectedPiece.id
+                      ? true
+                      : reservePieces.some(
+                          (piece) => piece.id === value && piece.id !== selectedPiece.id,
+                        )
 
                   if (hasConflict) {
                     setEditorMessage('同じ駒IDは使えません。')
@@ -654,7 +1004,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                   }
 
                   updateSelectedPiece((piece) => ({ ...piece, id: value }))
-                  setSelectedEditorPieceId(value)
+                  setSelectedPieceId(value)
                 }}
               />
             </label>
@@ -663,7 +1013,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
               <label className="size-field size-field-wide">
                 <span>向き</span>
                 <select
-                  value={selectedEditorPiece?.orientation ?? 'horizontal'}
+                  value={selectedPiece?.orientation ?? 'horizontal'}
                   onChange={(event) => {
                     const orientation = event.target.value as TruckOrientation
                     updateSelectedPiece((piece) => ({ ...piece, orientation }))
@@ -677,7 +1027,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
               <label className="size-field size-field-wide">
                 <span>長さ</span>
                 <select
-                  value={selectedEditorPiece?.length ?? 2}
+                  value={selectedPiece?.length ?? 2}
                   onChange={(event) => {
                     const length = Number(event.target.value)
                     updateSelectedPiece((piece) => ({ ...piece, length }))
@@ -695,7 +1045,7 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 <span>色</span>
                 <input
                   type="color"
-                  value={selectedEditorPiece?.color ?? '#2563eb'}
+                  value={selectedPiece?.color ?? '#2563eb'}
                   onChange={(event) => {
                     const color = event.target.value
                     updateSelectedPiece((piece) => ({ ...piece, color }))
@@ -707,17 +1057,18 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 <span>ゴール駒</span>
                 <input
                   type="checkbox"
-                  checked={Boolean(selectedEditorPiece?.isGoal)}
+                  checked={Boolean(selectedSource === 'board' && selectedPiece?.isGoal)}
+                  disabled={selectedSource !== 'board'}
                   onChange={(event) => {
-                    if (!selectedEditorPiece) {
+                    if (selectedSource !== 'board' || !selectedPiece) {
                       return
                     }
 
                     const checked = event.target.checked
-                    const next: TruckPuzzleDefinition = {
+                    const nextPuzzle: TruckPuzzleDefinition = {
                       ...editorPuzzle,
                       pieces: editorPuzzle.pieces.map((piece) => {
-                        if (piece.id === selectedEditorPiece.id) {
+                        if (piece.id === selectedPiece.id) {
                           return { ...piece, isGoal: checked }
                         }
 
@@ -729,15 +1080,10 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                       }),
                     }
 
-                    applyEditorPuzzle(next)
+                    applyEditorState(nextPuzzle, reservePieces)
                   }}
                 />
               </label>
-            </div>
-
-            <div className="editor-inline-actions">
-              <button type="button" className="mode-button" onClick={addEditorPiece}>駒を追加</button>
-              <button type="button" className="mode-button" onClick={removeSelectedPiece}>駒を削除</button>
             </div>
 
             <div className="editor-divider" />
