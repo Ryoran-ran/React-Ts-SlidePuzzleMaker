@@ -315,24 +315,98 @@
   display: grid;
   gap: 8px;
   overflow: hidden;
+  position: relative;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.reserve-field.is-drop-hover {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: linear-gradient(180deg, rgba(219, 234, 254, 0.98), rgba(191, 219, 254, 0.96));
+  box-shadow:
+    inset 0 0 0 2px rgba(59, 130, 246, 0.3),
+    0 10px 24px rgba(37, 99, 235, 0.12);
+}
+
+.reserve-drop-guide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+  color: #1d4ed8;
+  font-weight: 800;
+  font-size: clamp(0.92rem, 1.6vmin, 1.02rem);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+  background: radial-gradient(circle at center, rgba(191, 219, 254, 0.45), transparent 70%);
+  z-index: 2;
+}
+
+.reserve-drop-guide-arrow {
+  font-size: clamp(1.2rem, 2.3vmin, 1.5rem);
+  line-height: 1;
+}
+
+.reserve-field.is-drop-hover .reserve-list {
+  opacity: 0.25;
 }
 
 .panel-truck-edit .board {
-  --board-size: min(52svh, calc(100vw - 560px), 500px);
+  --board-size: min(60svh, calc(100vw - 660px), 500px);
 }
 
 .panel-truck-edit .reserve-field {
-  width: min(52svh, calc(100vw - 560px), 500px);
+  width: clamp(140px, 16vw, 184px);
+  height: min(62svh, 500px);
   padding: 8px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
 }
 
 .panel-truck-edit .editor-banner,
 .panel-truck-edit .bottom-action-bar {
-  width: min(52svh, calc(100vw - 560px), 500px);
+  width: 100%;
+  max-width: 780px;
 }
 
 .panel-truck-edit .bottom-action-bar {
   gap: 8px;
+}
+
+.panel-truck-edit .play-column {
+  width: min(100%, 780px);
+  display: grid;
+  grid-template-columns: clamp(140px, 16vw, 184px) minmax(0, 1fr);
+  grid-template-areas:
+    'banner banner'
+    'reserve board'
+    'actions actions';
+  justify-content: center;
+  align-content: center;
+  align-items: stretch;
+  gap: 10px 12px;
+}
+
+.panel-truck-edit .editor-banner {
+  grid-area: banner;
+}
+
+.panel-truck-edit .board-stage {
+  grid-area: board;
+  width: min(100%, 500px);
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.panel-truck-edit .reserve-field {
+  grid-area: reserve;
+}
+
+.panel-truck-edit .bottom-action-bar {
+  grid-area: actions;
 }
 
 .reserve-list {
@@ -346,6 +420,20 @@
   width: 100%;
   padding-bottom: 4px;
   -webkit-overflow-scrolling: touch;
+  transition: opacity 120ms ease;
+}
+
+.panel-truck-edit .reserve-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: flex-start;
+  justify-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 10px;
+  padding-bottom: 0;
 }
 
 .reserve-piece-button {
@@ -363,6 +451,12 @@
   gap: 2px;
   text-align: center;
   flex: 0 0 auto;
+}
+
+.panel-truck-edit .reserve-piece-button {
+  min-width: 92px;
+  min-height: 44px;
+  border-radius: 12px;
 }
 
 .reserve-piece-button.active {
@@ -396,6 +490,33 @@
 .reserve-piece-button[data-orientation='vertical'][data-length='4'] {
   width: 46px;
   min-height: 90px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='horizontal'][data-length='2'] {
+  width: 128px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='horizontal'][data-length='3'] {
+  width: 156px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='horizontal'][data-length='4'] {
+  width: 182px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='vertical'][data-length='2'] {
+  width: 62px;
+  min-height: 94px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='vertical'][data-length='3'] {
+  width: 62px;
+  min-height: 126px;
+}
+
+.panel-truck-edit .reserve-piece-button[data-orientation='vertical'][data-length='4'] {
+  width: 62px;
+  min-height: 158px;
 }
 
 .reserve-piece-label {
@@ -992,6 +1113,24 @@
 
   .panel-truck-edit .board {
     --board-size: min(calc(100vw - 40px), 46svh);
+  }
+
+  .panel-truck-edit .play-column {
+    display: flex;
+    gap: 10px;
+  }
+
+  .panel-truck-edit .reserve-field {
+    width: 100%;
+    height: auto;
+    display: grid;
+  }
+
+  .panel-truck-edit .reserve-list {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    width: 100%;
   }
 
   .play-stats .side-count {

@@ -292,6 +292,8 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
   const [selectedPieceId, setSelectedPieceId] = useState<string>(
     truckPuzzle.pieces[0]?.id ?? '',
   )
+  const [reserveDraggingPiece, setReserveDraggingPiece] = useState<TruckPiece | null>(null)
+  const [isReserveDropHovering, setIsReserveDropHovering] = useState(false)
   const [serializedText, setSerializedText] = useState('')
   const [editorMessage, setEditorMessage] = useState<string | null>(null)
   const [isTestPlaying, setIsTestPlaying] = useState(false)
@@ -521,6 +523,10 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     source: PieceSource,
     position: { x: number; y: number },
   ) => {
+    if (source === 'reserve') {
+      setReserveDraggingPiece(null)
+    }
+
     if (source === 'reserve') {
       const piece = reservePieces.find((item) => item.id === pieceId)
       if (!piece) {
@@ -770,6 +776,11 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 motionSettings={defaultPuzzleMotionSettings}
                 editorMode={!isTestPlaying}
                 disabled={isTestPlaying ? isTestSolved : false}
+                reserveDraggingPieceSize={
+                  !isTestPlaying && reserveDraggingPiece
+                    ? getPieceSize(reserveDraggingPiece)
+                    : null
+                }
                 selectedPieceId={
                   !isTestPlaying && selectedSource === 'board'
                     ? selectedPieceId
@@ -787,6 +798,9 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 onDropBoardPieceToReserve={(pieceId) =>
                   dropPieceToReserve(pieceId, 'board')
                 }
+                onReserveDropHoverChange={(isHovering) => {
+                  setIsReserveDropHovering(isHovering)
+                }}
                 onMovePiece={(pieceId, direction) => {
                   if (!isTestPlaying) {
                     return
@@ -805,11 +819,14 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
 
             {!isTestPlaying ? (
               <div
-                className="reserve-field"
+                className={
+                  isReserveDropHovering ? 'reserve-field is-drop-hover' : 'reserve-field'
+                }
                 data-reserve-drop="true"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                   event.preventDefault()
+                  setIsReserveDropHovering(false)
                   const pieceId = event.dataTransfer.getData('application/x-truck-piece-id')
                   const source = event.dataTransfer.getData('application/x-truck-piece-source')
                   if (!pieceId || (source !== 'board' && source !== 'reserve')) {
@@ -819,6 +836,12 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                 }}
               >
                 <p className="side-label">待機フィールド</p>
+                {isReserveDropHovering ? (
+                  <div className="reserve-drop-guide" aria-hidden="true">
+                    <span className="reserve-drop-guide-arrow">↓</span>
+                    <span>ここでドロップすると待機へ移動</span>
+                  </div>
+                ) : null}
                 <div className="reserve-list">
                   {reservePieces.length === 0 ? (
                     <p className="side-count">待機中のコマはありません</p>
@@ -841,6 +864,10 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
                           event.dataTransfer.setData('application/x-truck-piece-id', piece.id)
                           event.dataTransfer.setData('application/x-truck-piece-source', 'reserve')
                           event.dataTransfer.effectAllowed = 'move'
+                          setReserveDraggingPiece(piece)
+                        }}
+                        onDragEnd={() => {
+                          setReserveDraggingPiece(null)
                         }}
                         data-orientation={piece.orientation}
                         data-length={piece.length}
