@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import type { PuzzleDifficulty, PuzzleCatalogEntry } from '../catalog/types'
 
 interface PuzzleCatalogProps<TPuzzle> {
   entries: Array<PuzzleCatalogEntry<TPuzzle>>
   selectedId?: string
   onSelect: (id: string) => void
+  renderPreview?: (entry: PuzzleCatalogEntry<TPuzzle>) => ReactNode
 }
 
 const difficultyLabels: Record<PuzzleDifficulty, string> = {
@@ -16,6 +18,7 @@ export function PuzzleCatalog<TPuzzle>({
   entries,
   selectedId,
   onSelect,
+  renderPreview,
 }: PuzzleCatalogProps<TPuzzle>) {
   const grouped = {
     easy: entries.filter((entry) => entry.difficulty === 'easy'),
@@ -41,7 +44,10 @@ export function PuzzleCatalog<TPuzzle>({
                   }
                   onClick={() => onSelect(entry.id)}
                 >
-                  {entry.title}
+                  <span className="catalog-button-content">
+                    {renderPreview ? renderPreview(entry) : null}
+                    <span className="catalog-button-title">{entry.title}</span>
+                  </span>
                 </button>
               ))}
             </div>

@@ -115,9 +115,61 @@
   cursor: pointer;
 }
 
+.catalog-button-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-button-title {
+  font-weight: 700;
+}
+
 .catalog-button.active {
   border-color: rgba(188, 90, 42, 0.35);
   box-shadow: 0 6px 18px rgba(188, 90, 42, 0.1);
+}
+
+.hakoiri-course-preview {
+  --preview-gap: 2px;
+  position: relative;
+  width: 74px;
+  height: 92px;
+  border-radius: 8px;
+  border: 1px solid rgba(89, 61, 43, 0.14);
+  background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.hakoiri-course-preview-grid,
+.hakoiri-course-preview-pieces {
+  position: absolute;
+  inset: 4px;
+}
+
+.hakoiri-course-preview-grid {
+  display: grid;
+  gap: var(--preview-gap);
+}
+
+.hakoiri-course-preview-cell {
+  border-radius: 2px;
+  background: rgba(173, 148, 126, 0.18);
+}
+
+.hakoiri-course-preview-pieces {
+  pointer-events: none;
+}
+
+.hakoiri-course-preview-piece {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(149, 98, 40, 0.78);
+}
+
+.hakoiri-course-preview-piece.is-goal {
+  background: rgba(217, 119, 6, 0.85);
 }
 
 .panel {

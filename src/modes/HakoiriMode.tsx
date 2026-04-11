@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { hakoiriCatalog, hakoiriPuzzle } from '../game/puzzles/hakoiri'
 import { defaultPuzzleMotionSettings } from '../game/settings'
+import type { HakoiriPuzzleDefinition } from '../game/hakoiri/types'
 import { isHakoiriSolved, moveHakoiriPiece } from '../game/rules/hakoiri'
+import type { PuzzleCatalogEntry } from '../shared/catalog/types'
 import { usePlayTimer } from '../shared/hooks/usePlayTimer'
 import { useUndoRedoState } from '../shared/hooks/useUndoRedoState'
 import { PuzzleCatalog } from '../shared/ui/PuzzleCatalog'
@@ -74,6 +76,47 @@ export function HakoiriMode({ showSettings = false }: HakoiriModeProps) {
     timer.reset()
     history.reset(selected.puzzle)
     setIsCourseMenuOpen(false)
+  }
+
+  const renderCoursePreview = (
+    entry: PuzzleCatalogEntry<HakoiriPuzzleDefinition>,
+  ) => {
+    const boardWidth = entry.puzzle.board.width
+    const boardHeight = entry.puzzle.board.height
+
+    return (
+      <span className="hakoiri-course-preview" aria-hidden="true">
+        <span
+          className="hakoiri-course-preview-grid"
+          style={{
+            gridTemplateColumns: `repeat(${boardWidth}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${boardHeight}, minmax(0, 1fr))`,
+          }}
+        >
+          {Array.from({ length: boardWidth * boardHeight }, (_, index) => (
+            <span key={`preview-cell-${entry.id}-${index}`} className="hakoiri-course-preview-cell" />
+          ))}
+        </span>
+        <span className="hakoiri-course-preview-pieces">
+          {entry.puzzle.pieces.map((piece) => (
+            <span
+              key={`${entry.id}-${piece.id}`}
+              className={
+                piece.isGoal
+                  ? 'hakoiri-course-preview-piece is-goal'
+                  : 'hakoiri-course-preview-piece'
+              }
+              style={{
+                width: `calc(${piece.width} * ((100% - (${boardWidth} - 1) * var(--preview-gap)) / ${boardWidth}) + (${piece.width} - 1) * var(--preview-gap))`,
+                height: `calc(${piece.height} * ((100% - (${boardHeight} - 1) * var(--preview-gap)) / ${boardHeight}) + (${piece.height} - 1) * var(--preview-gap))`,
+                left: `calc(${piece.position.x} * ((100% - (${boardWidth} - 1) * var(--preview-gap)) / ${boardWidth} + var(--preview-gap)))`,
+                top: `calc(${piece.position.y} * ((100% - (${boardHeight} - 1) * var(--preview-gap)) / ${boardHeight} + var(--preview-gap)))`,
+              }}
+            />
+          ))}
+        </span>
+      </span>
+    )
   }
 
   return (
@@ -153,6 +196,7 @@ export function HakoiriMode({ showSettings = false }: HakoiriModeProps) {
                   entries={hakoiriCatalog}
                   selectedId={selectedProblemId}
                   onSelect={selectProblem}
+                  renderPreview={renderCoursePreview}
                 />
               </div>
             </div>
