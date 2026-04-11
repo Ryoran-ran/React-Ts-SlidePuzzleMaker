@@ -6,13 +6,16 @@ import {
   moveTileTowardEmpty,
 } from '../game/rules/fifteen'
 import { shuffleFifteenPuzzle } from '../game/shuffle/fifteenShuffle'
+import { useUndoRedoState } from '../shared/hooks/useUndoRedoState'
+import { ClearOverlay } from '../shared/ui/ClearOverlay'
+import { UndoRedoControls } from '../shared/ui/UndoRedoControls'
 import { FifteenPuzzleBoard } from '../ui/FifteenPuzzleBoard'
 
 export function FifteenPuzzleMode() {
-  const [puzzle, setPuzzle] = useState(fifteenPuzzle)
-  const [history, setHistory] = useState([fifteenPuzzle])
+  const history = useUndoRedoState(fifteenPuzzle)
   const [showClearEffect, setShowClearEffect] = useState(false)
   const motionSettings = defaultPuzzleMotionSettings
+  const puzzle = history.present
   const isSolved = isFifteenPuzzleSolved(puzzle)
   const previousSolvedRef = useRef(isSolved)
 
@@ -33,20 +36,8 @@ export function FifteenPuzzleMode() {
   }, [isSolved])
 
   const applyNextPuzzle = (updater: (current: typeof puzzle) => typeof puzzle) => {
-    setPuzzle((current) => {
-      const next = updater(current)
-
-      if (next === current) {
-        return current
-      }
-
-      setHistory((currentHistory) => {
-        const cappedHistory = [...currentHistory, next]
-        return cappedHistory.slice(-200)
-      })
-
-      return next
-    })
+    const next = updater(history.present)
+    history.push(next)
   }
 
   return (
@@ -61,14 +52,7 @@ export function FifteenPuzzleMode() {
             }
           />
 
-          {showClearEffect ? (
-            <div className="clear-overlay" aria-live="polite">
-              <div className="clear-badge">CLEAR</div>
-              <div className="clear-burst burst-a"></div>
-              <div className="clear-burst burst-b"></div>
-              <div className="clear-burst burst-c"></div>
-            </div>
-          ) : null}
+          {showClearEffect ? <ClearOverlay /> : null}
         </div>
 
         <aside className="mode-sidebar">
@@ -77,33 +61,25 @@ export function FifteenPuzzleMode() {
             <p className="side-status">
               状態: {isSolved ? 'クリア' : 'プレイ中'}
             </p>
-            <button
-              type="button"
-              className="mode-button"
-              disabled={history.length <= 1}
-              onClick={() => {
+            <UndoRedoControls
+              canUndo={history.canUndo}
+              canRedo={history.canRedo}
+              onUndo={() => {
                 setShowClearEffect(false)
-                setHistory((currentHistory) => {
-                  if (currentHistory.length <= 1) {
-                    return currentHistory
-                  }
-
-                  const nextHistory = currentHistory.slice(0, -1)
-                  setPuzzle(nextHistory[nextHistory.length - 1])
-                  return nextHistory
-                })
+                history.undo()
               }}
-            >
-              戻る
-            </button>
+              onRedo={() => {
+                setShowClearEffect(false)
+                history.redo()
+              }}
+            />
             <button
               type="button"
               className="mode-button"
               onClick={() => {
                 setShowClearEffect(false)
                 const shuffled = shuffleFifteenPuzzle(fifteenPuzzle)
-                setPuzzle(shuffled)
-                setHistory([shuffled])
+                history.reset(shuffled)
               }}
             >
               シャッフル
