@@ -16,6 +16,13 @@ interface ValidationResult {
   message?: string
 }
 
+type PieceSource = 'board' | 'reserve'
+
+interface ImportPayload {
+  puzzle: HakoiriPuzzleDefinition
+  reservePieces: HakoiriPiece[]
+}
+
 function cloneHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): HakoiriPuzzleDefinition {
   return {
     ...puzzle,
@@ -29,7 +36,36 @@ function cloneHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): HakoiriPuzzleDefin
   }
 }
 
-function validateHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): ValidationResult {
+function cloneHakoiriPiece(piece: HakoiriPiece): HakoiriPiece {
+  return {
+    ...piece,
+    position: { ...piece.position },
+  }
+}
+
+function validatePieceCommon(piece: HakoiriPiece): ValidationResult {
+  if (!piece.id) {
+    return { ok: false, message: '空の駒IDは使えません。' }
+  }
+
+  if (
+    !Number.isInteger(piece.width) ||
+    !Number.isInteger(piece.height) ||
+    piece.width < 1 ||
+    piece.height < 1 ||
+    piece.width > 4 ||
+    piece.height > 4
+  ) {
+    return { ok: false, message: `駒 ${piece.id} のサイズが不正です。` }
+  }
+
+  return { ok: true }
+}
+
+function validateHakoiriPuzzle(
+  puzzle: HakoiriPuzzleDefinition,
+  reservePieces: HakoiriPiece[],
+): ValidationResult {
   if (
     !Number.isInteger(puzzle.board.width) ||
     !Number.isInteger(puzzle.board.height) ||
@@ -52,7 +88,7 @@ function validateHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): ValidationResul
     return { ok: false, message: 'ゴール座標が盤面外です。' }
   }
 
-  if (puzzle.pieces.length === 0) {
+  if (puzzle.pieces.length === 0 && reservePieces.length === 0) {
     return { ok: false, message: '最低1つは駒が必要です。' }
   }
 
@@ -61,24 +97,14 @@ function validateHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): ValidationResul
   let goalCount = 0
 
   for (const piece of puzzle.pieces) {
-    if (!piece.id) {
-      return { ok: false, message: '空の駒IDは使えません。' }
+    const common = validatePieceCommon(piece)
+    if (!common.ok) {
+      return common
     }
     if (idSet.has(piece.id)) {
       return { ok: false, message: `駒IDが重複しています: ${piece.id}` }
     }
     idSet.add(piece.id)
-
-    if (
-      !Number.isInteger(piece.width) ||
-      !Number.isInteger(piece.height) ||
-      piece.width < 1 ||
-      piece.height < 1 ||
-      piece.width > 4 ||
-      piece.height > 4
-    ) {
-      return { ok: false, message: `駒 ${piece.id} のサイズが不正です。` }
-    }
 
     if (
       !Number.isInteger(piece.position.x) ||
@@ -103,6 +129,21 @@ function validateHakoiriPuzzle(puzzle: HakoiriPuzzleDefinition): ValidationResul
         }
         occupied.add(key)
       }
+    }
+  }
+
+  for (const piece of reservePieces) {
+    const common = validatePieceCommon(piece)
+    if (!common.ok) {
+      return common
+    }
+    if (idSet.has(piece.id)) {
+      return { ok: false, message: `駒IDが重複しています: ${piece.id}` }
+    }
+    idSet.add(piece.id)
+
+    if (piece.isGoal) {
+      return { ok: false, message: 'ゴール駒は待機フィールドに置けません。' }
     }
   }
 
@@ -133,12 +174,15 @@ function normalizePiece(input: unknown, index: number): HakoiriPiece {
   }
 }
 
-function normalizeImportedPuzzle(input: unknown): HakoiriPuzzleDefinition {
+function normalizeImportedPayload(input: unknown): ImportPayload {
   if (typeof input !== 'object' || input === null) {
     throw new Error('JSONの形式が不正です。')
   }
 
-  const source = input as Partial<HakoiriPuzzleDefinition> & { puzzle?: unknown }
+  const source = input as Partial<HakoiriPuzzleDefinition> & {
+    puzzle?: unknown
+    reservePieces?: unknown
+  }
   const payload =
     source.puzzle && typeof source.puzzle === 'object'
       ? (source.puzzle as Partial<HakoiriPuzzleDefinition>)
@@ -149,7 +193,7 @@ function normalizeImportedPuzzle(input: unknown): HakoiriPuzzleDefinition {
     throw new Error('board / pieces を含むJSONを指定してください。')
   }
 
-  return {
+  const puzzle: HakoiriPuzzleDefinition = {
     id: typeof payload.id === 'string' ? payload.id : 'hakoiri-custom',
     title: typeof payload.title === 'string' ? payload.title : 'カスタム箱入り娘',
     board: {
@@ -163,6 +207,55 @@ function normalizeImportedPuzzle(input: unknown): HakoiriPuzzleDefinition {
     pieces: rawPieces.map((piece, index) => normalizePiece(piece, index)),
     rule: hakoiriRule,
   }
+
+  const rawReserve = Array.isArray(source.reservePieces)
+    ? source.reservePieces
+    : Array.isArray((payload as { reservePieces?: unknown }).reservePieces)
+      ? ((payload as { reservePieces?: unknown }).reservePieces as unknown[])
+      : []
+
+  const reservePieces = rawReserve.map((piece, index) => {
+    const normalized = normalizePiece(piece, index)
+    return {
+      ...normalized,
+      isGoal: false,
+      position: { x: 0, y: 0 },
+    }
+  })
+
+  return { puzzle, reservePieces }
+}
+
+function findFirstAvailablePosition(
+  puzzle: HakoiriPuzzleDefinition,
+  pieceSize: { width: number; height: number },
+): { x: number; y: number } | null {
+  for (let y = 0; y <= puzzle.board.height - pieceSize.height; y += 1) {
+    for (let x = 0; x <= puzzle.board.width - pieceSize.width; x += 1) {
+      let hasOverlap = false
+      for (const piece of puzzle.pieces) {
+        const noOverlap =
+          x + pieceSize.width <= piece.position.x ||
+          piece.position.x + piece.width <= x ||
+          y + pieceSize.height <= piece.position.y ||
+          piece.position.y + piece.height <= y
+        if (!noOverlap) {
+          hasOverlap = true
+          break
+        }
+      }
+
+      if (!hasOverlap) {
+        return { x, y }
+      }
+    }
+  }
+
+  return null
+}
+
+function getPieceSize(piece: HakoiriPiece): { width: number; height: number } {
+  return { width: piece.width, height: piece.height }
 }
 
 export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) {
@@ -174,6 +267,10 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
   const [editorPuzzle, setEditorPuzzle] = useState<HakoiriPuzzleDefinition>(
     cloneHakoiriPuzzle(hakoiriPuzzle),
   )
+  const [reservePieces, setReservePieces] = useState<HakoiriPiece[]>([])
+  const [reserveDraggingPiece, setReserveDraggingPiece] = useState<HakoiriPiece | null>(null)
+  const [isReserveDropHovering, setIsReserveDropHovering] = useState(false)
+  const [selectedSource, setSelectedSource] = useState<PieceSource>('board')
   const [selectedPieceId, setSelectedPieceId] = useState(
     hakoiriPuzzle.pieces[0]?.id ?? '',
   )
@@ -185,29 +282,51 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
   )
   const [testMoveCount, setTestMoveCount] = useState(0)
 
-  const selectedPiece = useMemo(
-    () => editorPuzzle.pieces.find((piece) => piece.id === selectedPieceId),
-    [editorPuzzle.pieces, selectedPieceId],
+  const selectedPiece = useMemo(() => {
+    if (selectedSource === 'board') {
+      return editorPuzzle.pieces.find((piece) => piece.id === selectedPieceId)
+    }
+    return reservePieces.find((piece) => piece.id === selectedPieceId)
+  }, [editorPuzzle.pieces, reservePieces, selectedPieceId, selectedSource])
+
+  const boardPieceIds = useMemo(
+    () => new Set(editorPuzzle.pieces.map((piece) => piece.id)),
+    [editorPuzzle.pieces],
   )
 
   const isTestSolved = isHakoiriSolved(testPuzzle)
 
   const applyEditorPuzzle = (
     nextPuzzle: HakoiriPuzzleDefinition,
+    nextReservePieces: HakoiriPiece[] = reservePieces,
     message: string | null = null,
   ): boolean => {
-    const validation = validateHakoiriPuzzle(nextPuzzle)
+    const validation = validateHakoiriPuzzle(nextPuzzle, nextReservePieces)
     if (!validation.ok) {
       setEditorMessage(validation.message ?? '編集内容が不正です。')
       return false
     }
 
     setEditorPuzzle(nextPuzzle)
+    setReservePieces(nextReservePieces)
     setSelectedPieceId((current) => {
       if (nextPuzzle.pieces.some((piece) => piece.id === current)) {
+        setSelectedSource('board')
         return current
       }
-      return nextPuzzle.pieces[0]?.id ?? ''
+      if (nextReservePieces.some((piece) => piece.id === current)) {
+        setSelectedSource('reserve')
+        return current
+      }
+      if (nextPuzzle.pieces.length > 0) {
+        setSelectedSource('board')
+        return nextPuzzle.pieces[0].id
+      }
+      if (nextReservePieces.length > 0) {
+        setSelectedSource('reserve')
+        return nextReservePieces[0].id
+      }
+      return ''
     })
     setEditorMessage(message)
     return true
@@ -216,6 +335,8 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
   const loadPuzzle = (puzzle: HakoiriPuzzleDefinition, message: string) => {
     const next = cloneHakoiriPuzzle(puzzle)
     setEditorPuzzle(next)
+    setReservePieces([])
+    setSelectedSource('board')
     setSelectedPieceId(next.pieces[0]?.id ?? '')
     setEditorMessage(message)
   }
@@ -246,13 +367,28 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
       setEditorMessage('駒を選択してください。')
       return
     }
-    const nextPuzzle: HakoiriPuzzleDefinition = {
-      ...editorPuzzle,
-      pieces: editorPuzzle.pieces.map((piece) =>
-        piece.id === selectedPiece.id ? updater(piece) : piece,
-      ),
+
+    if (selectedSource === 'board') {
+      const nextPuzzle: HakoiriPuzzleDefinition = {
+        ...editorPuzzle,
+        pieces: editorPuzzle.pieces.map((piece) =>
+          piece.id === selectedPiece.id ? updater(piece) : piece,
+        ),
+      }
+      applyEditorPuzzle(nextPuzzle, reservePieces)
+      return
     }
-    applyEditorPuzzle(nextPuzzle)
+
+    const nextReserve = reservePieces.map((piece) =>
+      piece.id === selectedPiece.id
+        ? {
+            ...updater(piece),
+            isGoal: false,
+            position: { x: 0, y: 0 },
+          }
+        : piece,
+    )
+    applyEditorPuzzle(editorPuzzle, nextReserve)
   }
 
   const movePieceToPosition = (pieceId: string, position: { x: number; y: number }) => {
@@ -267,12 +403,74 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
           : piece,
       ),
     }
-    applyEditorPuzzle(nextPuzzle)
+    applyEditorPuzzle(nextPuzzle, reservePieces)
+  }
+
+  const dropPieceToCell = (
+    pieceId: string,
+    source: PieceSource,
+    position: { x: number; y: number },
+  ) => {
+    if (source === 'reserve') {
+      setReserveDraggingPiece(null)
+      const piece = reservePieces.find((item) => item.id === pieceId)
+      if (!piece) {
+        return
+      }
+
+      const nextPuzzle: HakoiriPuzzleDefinition = {
+        ...editorPuzzle,
+        pieces: [...editorPuzzle.pieces, { ...piece, position }],
+      }
+      const nextReserve = reservePieces.filter((item) => item.id !== pieceId)
+      if (applyEditorPuzzle(nextPuzzle, nextReserve, '待機フィールドから配置しました。')) {
+        setSelectedSource('board')
+        setSelectedPieceId(pieceId)
+      }
+      return
+    }
+
+    const nextPuzzle: HakoiriPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.map((piece) =>
+        piece.id === pieceId
+          ? {
+              ...piece,
+              position,
+            }
+          : piece,
+      ),
+    }
+    applyEditorPuzzle(nextPuzzle, reservePieces)
+  }
+
+  const dropPieceToReserve = (pieceId: string, source: PieceSource) => {
+    if (source !== 'board') {
+      return
+    }
+
+    const piece = editorPuzzle.pieces.find((item) => item.id === pieceId)
+    if (!piece || piece.isGoal) {
+      return
+    }
+
+    const nextPuzzle: HakoiriPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.filter((item) => item.id !== pieceId),
+    }
+    const nextReserve = [...reservePieces, { ...piece, isGoal: false, position: { x: 0, y: 0 } }]
+    if (applyEditorPuzzle(nextPuzzle, nextReserve, '盤面から待機フィールドへ移動しました。')) {
+      setSelectedSource('reserve')
+      setSelectedPieceId(piece.id)
+    }
   }
 
   const addEditorPiece = () => {
-    const usedIds = new Set(editorPuzzle.pieces.map((piece) => piece.id))
-    let index = editorPuzzle.pieces.length + 1
+    const usedIds = new Set([
+      ...editorPuzzle.pieces.map((piece) => piece.id),
+      ...reservePieces.map((piece) => piece.id),
+    ])
+    let index = editorPuzzle.pieces.length + reservePieces.length + 1
     let candidateId = `piece-${index}`
     while (usedIds.has(candidateId)) {
       index += 1
@@ -289,13 +487,71 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
       isGoal: false,
     }
 
-    if (
-      applyEditorPuzzle(
-        { ...editorPuzzle, pieces: [...editorPuzzle.pieces, nextPiece] },
-        '駒を追加しました。',
-      )
-    ) {
+    const nextReserve = [...reservePieces, nextPiece]
+
+    if (applyEditorPuzzle(editorPuzzle, nextReserve, '駒を待機フィールドへ追加しました。')) {
+      setSelectedSource('reserve')
       setSelectedPieceId(nextPiece.id)
+    }
+  }
+
+  const placeSelectedReservePiece = () => {
+    if (selectedSource !== 'reserve') {
+      setEditorMessage('待機フィールドの駒を選択してください。')
+      return
+    }
+
+    const piece = reservePieces.find((item) => item.id === selectedPieceId)
+    if (!piece) {
+      setEditorMessage('駒を選択してください。')
+      return
+    }
+
+    const position = findFirstAvailablePosition(editorPuzzle, {
+      width: piece.width,
+      height: piece.height,
+    })
+    if (!position) {
+      setEditorMessage('盤面に空きがないため配置できません。')
+      return
+    }
+
+    const nextPuzzle: HakoiriPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: [...editorPuzzle.pieces, { ...piece, position }],
+    }
+    const nextReserve = reservePieces.filter((item) => item.id !== piece.id)
+    if (applyEditorPuzzle(nextPuzzle, nextReserve, '駒を盤面へ配置しました。')) {
+      setSelectedSource('board')
+      setSelectedPieceId(piece.id)
+    }
+  }
+
+  const moveSelectedBoardPieceToReserve = () => {
+    if (selectedSource !== 'board') {
+      setEditorMessage('盤面上の駒を選択してください。')
+      return
+    }
+
+    const piece = editorPuzzle.pieces.find((item) => item.id === selectedPieceId)
+    if (!piece) {
+      setEditorMessage('駒を選択してください。')
+      return
+    }
+    if (piece.isGoal) {
+      setEditorMessage('ゴール駒は待機フィールドへ移動できません。')
+      return
+    }
+
+    const nextPuzzle: HakoiriPuzzleDefinition = {
+      ...editorPuzzle,
+      pieces: editorPuzzle.pieces.filter((item) => item.id !== piece.id),
+    }
+    const nextReserve = [...reservePieces, { ...piece, isGoal: false, position: { x: 0, y: 0 } }]
+
+    if (applyEditorPuzzle(nextPuzzle, nextReserve, '駒を待機フィールドへ移動しました。')) {
+      setSelectedSource('reserve')
+      setSelectedPieceId(piece.id)
     }
   }
 
@@ -304,21 +560,36 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
       setEditorMessage('駒を選択してください。')
       return
     }
-    if (selectedPiece.isGoal) {
-      setEditorMessage('ゴール駒は削除できません。')
+
+    if (selectedSource === 'board') {
+      if (selectedPiece.isGoal) {
+        setEditorMessage('ゴール駒は削除できません。')
+        return
+      }
+      applyEditorPuzzle(
+        {
+          ...editorPuzzle,
+          pieces: editorPuzzle.pieces.filter((piece) => piece.id !== selectedPiece.id),
+        },
+        reservePieces,
+        '盤面の駒を削除しました。',
+      )
       return
     }
-    applyEditorPuzzle(
-      {
-        ...editorPuzzle,
-        pieces: editorPuzzle.pieces.filter((piece) => piece.id !== selectedPiece.id),
-      },
-      '駒を削除しました。',
-    )
+
+    const nextReserve = reservePieces.filter((piece) => piece.id !== selectedPiece.id)
+    applyEditorPuzzle(editorPuzzle, nextReserve, '待機フィールドの駒を削除しました。')
   }
 
   const exportEditorPuzzle = async () => {
-    const serialized = JSON.stringify(editorPuzzle, null, 2)
+    const serialized = JSON.stringify(
+      {
+        ...editorPuzzle,
+        reservePieces,
+      },
+      null,
+      2,
+    )
     setSerializedText(serialized)
 
     const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' })
@@ -343,14 +614,25 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
 
     try {
       const parsed = JSON.parse(rawText)
-      const imported = normalizeImportedPuzzle(parsed)
-      const validation = validateHakoiriPuzzle(imported)
+      const { puzzle, reservePieces: importedReserve } = normalizeImportedPayload(parsed)
+      const validation = validateHakoiriPuzzle(puzzle, importedReserve)
       if (!validation.ok) {
         setEditorMessage(validation.message ?? 'インポート内容が不正です。')
         return
       }
       setSelectedProblemId(undefined)
-      loadPuzzle(imported, 'JSONをインポートしました。')
+      setEditorPuzzle(cloneHakoiriPuzzle(puzzle))
+      setReservePieces(importedReserve.map((piece) => cloneHakoiriPiece(piece)))
+      if (puzzle.pieces.length > 0) {
+        setSelectedSource('board')
+        setSelectedPieceId(puzzle.pieces[0].id)
+      } else if (importedReserve.length > 0) {
+        setSelectedSource('reserve')
+        setSelectedPieceId(importedReserve[0].id)
+      } else {
+        setSelectedPieceId('')
+      }
+      setEditorMessage('JSONをインポートしました。')
     } catch {
       setEditorMessage('JSONの読み込みに失敗しました。')
     }
@@ -381,7 +663,7 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
   }
 
   const startTestPlay = () => {
-    const validation = validateHakoiriPuzzle(editorPuzzle)
+    const validation = validateHakoiriPuzzle(editorPuzzle, reservePieces)
     if (!validation.ok) {
       setEditorMessage(validation.message ?? 'テストプレイを開始できません。')
       return
@@ -389,7 +671,11 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
     setTestPuzzle(cloneHakoiriPuzzle(editorPuzzle))
     setTestMoveCount(0)
     setIsTestPlaying(true)
-    setEditorMessage('テストプレイを開始しました。')
+    if (reservePieces.length > 0) {
+      setEditorMessage('待機フィールドの駒はテストプレイに含まれません。')
+    } else {
+      setEditorMessage('テストプレイを開始しました。')
+    }
   }
 
   const resetTestPlay = () => {
@@ -444,7 +730,7 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
   }
 
   return (
-    <section className="panel">
+    <section className="panel panel-hakoiri-edit">
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
@@ -459,13 +745,28 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
                 motionSettings={defaultPuzzleMotionSettings}
                 editorMode={!isTestPlaying}
                 disabled={isTestPlaying ? isTestSolved : false}
-                selectedPieceId={!isTestPlaying ? selectedPieceId : undefined}
+                reserveDraggingPieceSize={
+                  !isTestPlaying && reserveDraggingPiece
+                    ? getPieceSize(reserveDraggingPiece)
+                    : null
+                }
+                selectedPieceId={
+                  !isTestPlaying && selectedSource === 'board'
+                    ? selectedPieceId
+                    : undefined
+                }
                 onSelectPiece={(pieceId) => {
                   if (!isTestPlaying) {
+                    setSelectedSource('board')
                     setSelectedPieceId(pieceId)
                   }
                 }}
                 onMovePieceToPosition={movePieceToPosition}
+                onDropPieceToCell={dropPieceToCell}
+                onDropBoardPieceToReserve={(pieceId) => dropPieceToReserve(pieceId, 'board')}
+                onReserveDropHoverChange={(isHovering) => {
+                  setIsReserveDropHovering(isHovering)
+                }}
                 onMovePiece={(pieceId, direction) => {
                   if (!isTestPlaying) {
                     return
@@ -480,6 +781,74 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
                 }}
               />
             </div>
+            {!isTestPlaying ? (
+              <div
+                className={
+                  isReserveDropHovering ? 'reserve-field is-drop-hover' : 'reserve-field'
+                }
+                data-reserve-drop="true"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  setIsReserveDropHovering(false)
+                  const pieceId = event.dataTransfer.getData('application/x-hakoiri-piece-id')
+                  const source = event.dataTransfer.getData('application/x-hakoiri-piece-source')
+                  if (!pieceId || (source !== 'board' && source !== 'reserve')) {
+                    return
+                  }
+                  dropPieceToReserve(pieceId, source)
+                }}
+              >
+                <p className="side-label">待機フィールド</p>
+                {isReserveDropHovering ? (
+                  <div className="reserve-drop-guide" aria-hidden="true">
+                    <span className="reserve-drop-guide-arrow">↓</span>
+                    <span>ここでドロップすると待機へ移動</span>
+                  </div>
+                ) : null}
+                <div className="reserve-list">
+                  {reservePieces.length === 0 ? (
+                    <p className="side-count">待機中のコマはありません</p>
+                  ) : (
+                    reservePieces.map((piece) => (
+                      <button
+                        key={`hakoiri-reserve-${piece.id}`}
+                        type="button"
+                        className={
+                          selectedSource === 'reserve' && selectedPieceId === piece.id
+                            ? 'reserve-piece-button hakoiri-reserve-piece-button active'
+                            : 'reserve-piece-button hakoiri-reserve-piece-button'
+                        }
+                        onClick={() => {
+                          setSelectedSource('reserve')
+                          setSelectedPieceId(piece.id)
+                        }}
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.setData('application/x-hakoiri-piece-id', piece.id)
+                          event.dataTransfer.setData('application/x-hakoiri-piece-source', 'reserve')
+                          event.dataTransfer.effectAllowed = 'move'
+                          setReserveDraggingPiece(piece)
+                        }}
+                        onDragEnd={() => {
+                          setReserveDraggingPiece(null)
+                        }}
+                        style={{
+                          backgroundColor: piece.color,
+                          width: `${48 + (piece.width - 1) * 22}px`,
+                          minHeight: `${44 + (piece.height - 1) * 20}px`,
+                        }}
+                      >
+                        <span className="reserve-piece-label">{piece.label}</span>
+                        <span className="reserve-piece-meta">
+                          {piece.width}x{piece.height}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            ) : null}
 
             <div className="bottom-action-bar">
               {isTestPlaying ? (
@@ -619,12 +988,31 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
             <div className="editor-divider" />
 
             <label className="size-field size-field-wide">
+              <span>選択元</span>
+              <select
+                value={selectedSource}
+                onChange={(event) => {
+                  const source = event.target.value as PieceSource
+                  setSelectedSource(source)
+                  if (source === 'board') {
+                    setSelectedPieceId(editorPuzzle.pieces[0]?.id ?? '')
+                  } else {
+                    setSelectedPieceId(reservePieces[0]?.id ?? '')
+                  }
+                }}
+              >
+                <option value="board">盤面</option>
+                <option value="reserve">待機</option>
+              </select>
+            </label>
+
+            <label className="size-field size-field-wide">
               <span>選択中の駒</span>
               <select
                 value={selectedPieceId}
                 onChange={(event) => setSelectedPieceId(event.target.value)}
               >
-                {editorPuzzle.pieces.map((piece) => (
+                {(selectedSource === 'board' ? editorPuzzle.pieces : reservePieces).map((piece) => (
                   <option key={`hakoiri-piece-select-${piece.id}`} value={piece.id}>
                     {piece.label} ({piece.id})
                   </option>
@@ -634,6 +1022,13 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
 
             <div className="editor-inline-actions">
               <button type="button" className="mode-button" onClick={addEditorPiece}>駒を追加</button>
+              <button
+                type="button"
+                className="mode-button"
+                onClick={selectedSource === 'board' ? moveSelectedBoardPieceToReserve : placeSelectedReservePiece}
+              >
+                {selectedSource === 'board' ? '待機へ移動' : '盤面へ配置'}
+              </button>
               <button type="button" className="mode-button" onClick={removeSelectedPiece}>駒を削除</button>
             </div>
 
@@ -659,9 +1054,12 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
                   if (!selectedPiece || !value) {
                     return
                   }
-                  const hasConflict = editorPuzzle.pieces.some(
-                    (piece) => piece.id === value && piece.id !== selectedPiece.id,
-                  )
+                  const hasConflict =
+                    boardPieceIds.has(value) && value !== selectedPiece.id
+                      ? true
+                      : reservePieces.some(
+                          (piece) => piece.id === value && piece.id !== selectedPiece.id,
+                        )
                   if (hasConflict) {
                     setEditorMessage('同じ駒IDは使えません。')
                     return
@@ -672,42 +1070,44 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
               />
             </label>
 
-            <div className="editor-inline-fields">
-              <label className="size-field size-field-wide">
-                <span>X</span>
-                <select
-                  value={selectedPiece?.position.x ?? 0}
-                  onChange={(event) => {
-                    const x = Number(event.target.value)
-                    updateSelectedPiece((piece) => ({
-                      ...piece,
-                      position: { ...piece.position, x },
-                    }))
-                  }}
-                >
-                  {Array.from({ length: editorPuzzle.board.width }, (_, index) => (
-                    <option key={`hakoiri-piece-x-${index}`} value={index}>{index + 1}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="size-field size-field-wide">
-                <span>Y</span>
-                <select
-                  value={selectedPiece?.position.y ?? 0}
-                  onChange={(event) => {
-                    const y = Number(event.target.value)
-                    updateSelectedPiece((piece) => ({
-                      ...piece,
-                      position: { ...piece.position, y },
-                    }))
-                  }}
-                >
-                  {Array.from({ length: editorPuzzle.board.height }, (_, index) => (
-                    <option key={`hakoiri-piece-y-${index}`} value={index}>{index + 1}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            {selectedSource === 'board' ? (
+              <div className="editor-inline-fields">
+                <label className="size-field size-field-wide">
+                  <span>X</span>
+                  <select
+                    value={selectedPiece?.position.x ?? 0}
+                    onChange={(event) => {
+                      const x = Number(event.target.value)
+                      updateSelectedPiece((piece) => ({
+                        ...piece,
+                        position: { ...piece.position, x },
+                      }))
+                    }}
+                  >
+                    {Array.from({ length: editorPuzzle.board.width }, (_, index) => (
+                      <option key={`hakoiri-piece-x-${index}`} value={index}>{index + 1}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="size-field size-field-wide">
+                  <span>Y</span>
+                  <select
+                    value={selectedPiece?.position.y ?? 0}
+                    onChange={(event) => {
+                      const y = Number(event.target.value)
+                      updateSelectedPiece((piece) => ({
+                        ...piece,
+                        position: { ...piece.position, y },
+                      }))
+                    }}
+                  >
+                    {Array.from({ length: editorPuzzle.board.height }, (_, index) => (
+                      <option key={`hakoiri-piece-y-${index}`} value={index}>{index + 1}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
 
             <div className="editor-inline-fields">
               <label className="size-field size-field-wide">
@@ -756,9 +1156,10 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
                 <span>ゴール駒</span>
                 <input
                   type="checkbox"
-                  checked={Boolean(selectedPiece?.isGoal)}
+                  checked={Boolean(selectedSource === 'board' && selectedPiece?.isGoal)}
+                  disabled={selectedSource !== 'board'}
                   onChange={(event) => {
-                    if (!selectedPiece) {
+                    if (!selectedPiece || selectedSource !== 'board') {
                       return
                     }
                     const checked = event.target.checked

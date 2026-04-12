@@ -409,6 +409,63 @@
   grid-area: actions;
 }
 
+.panel-hakoiri-edit .editor-banner,
+.panel-hakoiri-edit .bottom-action-bar {
+  width: 100%;
+  max-width: 760px;
+}
+
+.panel-hakoiri-edit .play-column {
+  width: min(100%, 760px);
+  display: grid;
+  grid-template-columns: clamp(140px, 16vw, 184px) minmax(0, 1fr);
+  grid-template-areas:
+    'banner banner'
+    'reserve board'
+    'actions actions';
+  justify-content: center;
+  align-content: center;
+  align-items: stretch;
+  gap: 10px 12px;
+}
+
+.panel-hakoiri-edit .editor-banner {
+  grid-area: banner;
+}
+
+.panel-hakoiri-edit .board-stage {
+  grid-area: board;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.panel-hakoiri-edit .reserve-field {
+  grid-area: reserve;
+  width: clamp(140px, 16vw, 184px);
+  height: min(62svh, 500px);
+  padding: 8px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-hakoiri-edit .bottom-action-bar {
+  grid-area: actions;
+}
+
+.panel-hakoiri-edit .reserve-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: flex-start;
+  justify-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 10px;
+  padding-bottom: 0;
+}
+
 .reserve-list {
   display: flex;
   gap: 8px;
@@ -528,6 +585,13 @@
   font-weight: 600;
   line-height: 1.1;
   opacity: 0.92;
+}
+
+.hakoiri-reserve-piece-button {
+  min-width: 48px;
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 6px 6px;
 }
 
 .board-stage {
@@ -1137,13 +1201,31 @@
     gap: 10px;
   }
 
+  .panel-hakoiri-edit .play-column {
+    display: flex;
+    gap: 10px;
+  }
+
   .panel-truck-edit .reserve-field {
     width: 100%;
     height: auto;
     display: grid;
   }
 
+  .panel-hakoiri-edit .reserve-field {
+    width: 100%;
+    height: auto;
+    display: grid;
+  }
+
   .panel-truck-edit .reserve-list {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    width: 100%;
+  }
+
+  .panel-hakoiri-edit .reserve-list {
     display: flex;
     overflow-x: auto;
     overflow-y: hidden;

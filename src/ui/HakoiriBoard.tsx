@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -19,6 +20,14 @@ interface HakoiriBoardProps {
   selectedPieceId?: string
   onSelectPiece?: (pieceId: string) => void
   onMovePieceToPosition?: (pieceId: string, position: { x: number; y: number }) => void
+  onDropPieceToCell?: (
+    pieceId: string,
+    source: 'board' | 'reserve',
+    position: { x: number; y: number },
+  ) => void
+  onDropBoardPieceToReserve?: (pieceId: string) => void
+  reserveDraggingPieceSize?: { width: number; height: number } | null
+  onReserveDropHoverChange?: (isHovering: boolean) => void
 }
 
 export function HakoiriBoard({
@@ -30,9 +39,14 @@ export function HakoiriBoard({
   selectedPieceId,
   onSelectPiece,
   onMovePieceToPosition,
+  onDropPieceToCell,
+  onDropBoardPieceToReserve,
+  reserveDraggingPieceSize = null,
+  onReserveDropHoverChange,
 }: HakoiriBoardProps) {
   const gridRef = useRef<HTMLDivElement | null>(null)
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
+  const dragStartRectRef = useRef<DOMRect | null>(null)
   const dragMetaRef = useRef<{
     pieceId: string
     anchorCellX: number
@@ -44,12 +58,69 @@ export function HakoiriBoard({
     width: number
     height: number
   } | null>(null)
+  const [reserveDragPreview, setReserveDragPreview] = useState<{
+    x: number
+    y: number
+    width: number
+    height: number
+  } | null>(null)
   const [draggingPieceId, setDraggingPieceId] = useState<string | null>(null)
   const [dragDelta, setDragDelta] = useState({ x: 0, y: 0 })
+  const reserveHoverRef = useRef(false)
   const { width, height } = puzzle.board
   const maxAxis = Math.max(width, height)
   const shouldAnimate =
     motionSettings.interactionMode !== 'drag' && motionSettings.animateTileMove
+
+  useEffect(() => {
+    if (!reserveDraggingPieceSize) {
+      setReserveDragPreview(null)
+    }
+  }, [reserveDraggingPieceSize])
+
+  useEffect(() => {
+    return () => {
+      if (reserveHoverRef.current) {
+        reserveHoverRef.current = false
+        onReserveDropHoverChange?.(false)
+      }
+    }
+  }, [onReserveDropHoverChange])
+
+  const isPointerOnReserveDropArea = (clientX: number, clientY: number) => {
+    const reserveArea = document.querySelector<HTMLElement>('[data-reserve-drop="true"]')
+    if (!reserveArea) {
+      return false
+    }
+    const rect = reserveArea.getBoundingClientRect()
+    return (
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    )
+  }
+
+  const isDraggingPieceOverReserveDropArea = (deltaX: number, deltaY: number) => {
+    const reserveArea = document.querySelector<HTMLElement>('[data-reserve-drop="true"]')
+    const dragStartRect = dragStartRectRef.current
+    if (!reserveArea || !dragStartRect) {
+      return false
+    }
+
+    const reserveRect = reserveArea.getBoundingClientRect()
+    const pieceLeft = dragStartRect.left + deltaX
+    const pieceTop = dragStartRect.top + deltaY
+    const pieceRight = pieceLeft + dragStartRect.width
+    const pieceBottom = pieceTop + dragStartRect.height
+
+    const overlapLeft = Math.max(pieceLeft, reserveRect.left)
+    const overlapTop = Math.max(pieceTop, reserveRect.top)
+    const overlapRight = Math.min(pieceRight, reserveRect.right)
+    const overlapBottom = Math.min(pieceBottom, reserveRect.bottom)
+
+    return overlapRight - overlapLeft > 8 && overlapBottom - overlapTop > 8
+  }
 
   const getClickMoveDirection = (
     event: ReactPointerEvent<HTMLButtonElement>,
@@ -135,20 +206,71 @@ export function HakoiriBoard({
                   data-board-cell="true"
                   data-cell-x={x}
                   data-cell-y={y}
+                  onDragOver={(event) => {
+                    if (!editorMode) {
+                      return
+                    }
+                    event.preventDefault()
+                    if (reserveDraggingPieceSize) {
+                      const preview = {
+                        x,
+                        y,
+                        width: reserveDraggingPieceSize.width,
+                        height: reserveDraggingPieceSize.height,
+                      }
+                      if (
+                        preview.x + preview.width <= width &&
+                        preview.y + preview.height <= height
+                      ) {
+                        setReserveDragPreview(preview)
+                      } else {
+                        setReserveDragPreview(null)
+                      }
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (!editorMode || !onDropPieceToCell) {
+                      return
+                    }
+
+                    event.preventDefault()
+                    const pieceId = event.dataTransfer.getData('application/x-hakoiri-piece-id')
+                    const source = event.dataTransfer.getData('application/x-hakoiri-piece-source')
+                    if (!pieceId || (source !== 'board' && source !== 'reserve')) {
+                      setReserveDragPreview(null)
+                      return
+                    }
+
+                    if (source === 'reserve') {
+                      if (!reserveDragPreview) {
+                        setReserveDragPreview(null)
+                        return
+                      }
+                      onDropPieceToCell(pieceId, source, {
+                        x: reserveDragPreview.x,
+                        y: reserveDragPreview.y,
+                      })
+                      setReserveDragPreview(null)
+                      return
+                    }
+
+                    onDropPieceToCell(pieceId, source, { x, y })
+                    setReserveDragPreview(null)
+                  }}
                 />
               )
             })}
           </div>
 
           <div className="tile-layer">
-            {editorMode && dragPreview ? (
+            {editorMode && (dragPreview || reserveDragPreview) ? (
               <div
                 className="hakoiri-drop-shadow"
                 style={{
-                  width: `calc(${dragPreview.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${dragPreview.width} - 1) * var(--board-gap))`,
-                  height: `calc(${dragPreview.height} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height)) + (${dragPreview.height} - 1) * var(--board-gap))`,
-                  left: `calc(${dragPreview.x} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width) + var(--board-gap)))`,
-                  top: `calc(${dragPreview.y} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height) + var(--board-gap)))`,
+                  width: `calc(${(dragPreview ?? reserveDragPreview)!.width} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width)) + (${(dragPreview ?? reserveDragPreview)!.width} - 1) * var(--board-gap))`,
+                  height: `calc(${(dragPreview ?? reserveDragPreview)!.height} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height)) + (${(dragPreview ?? reserveDragPreview)!.height} - 1) * var(--board-gap))`,
+                  left: `calc(${(dragPreview ?? reserveDragPreview)!.x} * ((100% - (var(--board-width) - 1) * var(--board-gap)) / var(--board-width) + var(--board-gap)))`,
+                  top: `calc(${(dragPreview ?? reserveDragPreview)!.y} * ((100% - (var(--board-height) - 1) * var(--board-gap)) / var(--board-height) + var(--board-gap)))`,
                 }}
               />
             ) : null}
@@ -215,6 +337,7 @@ export function HakoiriBoard({
                         anchorCellX,
                         anchorCellY,
                       }
+                      dragStartRectRef.current = event.currentTarget.getBoundingClientRect()
                       setDraggingPieceId(piece.id)
                       setDragDelta({ x: 0, y: 0 })
                       onSelectPiece?.(piece.id)
@@ -235,6 +358,17 @@ export function HakoiriBoard({
                       x: event.clientX - start.x,
                       y: event.clientY - start.y,
                     })
+                    const deltaX = event.clientX - start.x
+                    const deltaY = event.clientY - start.y
+
+                    const isHoveringReserveByPiece = isDraggingPieceOverReserveDropArea(
+                      deltaX,
+                      deltaY,
+                    )
+                    if (reserveHoverRef.current !== isHoveringReserveByPiece) {
+                      reserveHoverRef.current = isHoveringReserveByPiece
+                      onReserveDropHoverChange?.(isHoveringReserveByPiece)
+                    }
 
                     const dragMeta = dragMetaRef.current
                     const gridRect = gridRef.current?.getBoundingClientRect()
@@ -251,7 +385,17 @@ export function HakoiriBoard({
 
                     if (!insideBoard) {
                       setDragPreview(null)
+                      const isHoveringReserve = isPointerOnReserveDropArea(event.clientX, event.clientY)
+                      if (reserveHoverRef.current !== isHoveringReserve) {
+                        reserveHoverRef.current = isHoveringReserve
+                        onReserveDropHoverChange?.(isHoveringReserve)
+                      }
                       return
+                    }
+
+                    if (reserveHoverRef.current) {
+                      reserveHoverRef.current = false
+                      onReserveDropHoverChange?.(false)
                     }
 
                     const cellWidth = gridRect.width / width
@@ -289,6 +433,7 @@ export function HakoiriBoard({
                     if (editorMode) {
                       onSelectPiece?.(piece.id)
                       const dragMeta = dragMetaRef.current
+                      let droppedOnCell = false
 
                       if (
                         dragMeta &&
@@ -296,6 +441,7 @@ export function HakoiriBoard({
                         onMovePieceToPosition
                       ) {
                         if (dragPreview) {
+                          droppedOnCell = true
                           onMovePieceToPosition(piece.id, {
                             x: dragPreview.x,
                             y: dragPreview.y,
@@ -314,6 +460,7 @@ export function HakoiriBoard({
                           if (hitCell instanceof HTMLElement) {
                             const cellX = Number(hitCell.dataset.cellX)
                             const cellY = Number(hitCell.dataset.cellY)
+                            droppedOnCell = true
                             onMovePieceToPosition(piece.id, {
                               x: cellX - dragMeta.anchorCellX,
                               y: cellY - dragMeta.anchorCellY,
@@ -322,8 +469,23 @@ export function HakoiriBoard({
                         }
                       }
 
+                      if (!droppedOnCell) {
+                        if (
+                          isPointerOnReserveDropArea(event.clientX, event.clientY) &&
+                          onDropBoardPieceToReserve
+                        ) {
+                          onDropBoardPieceToReserve(piece.id)
+                          droppedOnCell = true
+                        }
+                      }
+
                       dragMetaRef.current = null
+                      dragStartRectRef.current = null
                       setDragPreview(null)
+                      if (reserveHoverRef.current) {
+                        reserveHoverRef.current = false
+                        onReserveDropHoverChange?.(false)
+                      }
                       setDraggingPieceId(null)
                       setDragDelta({ x: 0, y: 0 })
                       return
@@ -366,7 +528,12 @@ export function HakoiriBoard({
                   onPointerCancel={() => {
                     pointerStartRef.current = null
                     dragMetaRef.current = null
+                    dragStartRectRef.current = null
                     setDragPreview(null)
+                    if (reserveHoverRef.current) {
+                      reserveHoverRef.current = false
+                      onReserveDropHoverChange?.(false)
+                    }
                     setDraggingPieceId(null)
                     setDragDelta({ x: 0, y: 0 })
                   }}
