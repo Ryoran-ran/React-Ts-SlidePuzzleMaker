@@ -178,6 +178,7 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
   const importZipInputRef = useRef<HTMLInputElement | null>(null)
   const timer = usePlayTimer()
   const [courses, setCourses] = useState<CourseEntry[]>([])
+  const [isCourseMenuOpen, setIsCourseMenuOpen] = useState(false)
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [moveCount, setMoveCount] = useState(0)
   const [truckPuzzle, setTruckPuzzle] = useState<TruckPuzzleDefinition | null>(null)
@@ -260,8 +261,13 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
       }
 
       setCourses(importedCourses)
-      loadCourse(importedCourses[0])
-      setMessage(`${importedCourses.length}件のコースを読み込みました。`)
+      setSelectedCourseId('')
+      setMoveCount(0)
+      setTruckPuzzle(null)
+      setHakoiriPuzzle(null)
+      timer.reset()
+      setIsCourseMenuOpen(true)
+      setMessage(`${importedCourses.length}件のコースを読み込みました。コース一覧の「選択」を押してください。`)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'ZIPの読み込みに失敗しました。'
       setMessage(errorMessage)
@@ -321,39 +327,15 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
               <button type="button" className="mode-button" onClick={openZipPicker}>
                 ZIPをインポート
               </button>
+              <button
+                type="button"
+                className="mode-button"
+                onClick={() => setIsCourseMenuOpen(true)}
+                disabled={courses.length === 0}
+              >
+                コース選択
+              </button>
               <ResetButton onReset={resetCourse} />
-            </div>
-            <div className="course-builder-grid course-play-grid">
-              {courses.length === 0 ? (
-                <div className="course-builder-card is-empty">
-                  <p className="placeholder-title">コース未読込</p>
-                  <p className="placeholder-copy">ZIPをインポートするとここに一覧表示されます。</p>
-                </div>
-              ) : (
-                courses.map((course, index) => (
-                  <article
-                    key={course.id}
-                    className={
-                      selectedCourseId === course.id
-                        ? 'course-builder-card is-selected'
-                        : 'course-builder-card'
-                    }
-                  >
-                    <button
-                      type="button"
-                      className="course-builder-select"
-                      onClick={() => loadCourse(course)}
-                    >
-                      <span className="course-builder-order">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <span className="course-builder-title">{course.title}</span>
-                      <span className="course-builder-meta">種類: {kindLabel(course.type)}</span>
-                      <span className="course-builder-meta">{course.sourceName}</span>
-                    </button>
-                  </article>
-                ))
-              )}
             </div>
             <input
               ref={importZipInputRef}
@@ -363,6 +345,70 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
               style={{ display: 'none' }}
             />
           </div>
+
+          {isCourseMenuOpen ? (
+            <div className="course-menu-overlay" onClick={() => setIsCourseMenuOpen(false)}>
+              <div className="course-menu-panel" onClick={(event) => event.stopPropagation()}>
+                <div className="course-menu-header">
+                  <p className="side-label">Course Select</p>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setIsCourseMenuOpen(false)}
+                    aria-label="閉じる"
+                    title="閉じる"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="course-builder-grid course-play-menu-list">
+                  {courses.length === 0 ? (
+                    <div className="course-builder-card is-empty">
+                      <p className="placeholder-title">コース未読込</p>
+                      <p className="placeholder-copy">ZIPをインポートするとここに一覧表示されます。</p>
+                    </div>
+                  ) : (
+                    courses.map((course, index) => (
+                      <article
+                        key={course.id}
+                        className={
+                          selectedCourseId === course.id
+                            ? 'course-builder-card is-selected'
+                            : 'course-builder-card'
+                        }
+                      >
+                        <div className="course-play-row">
+                          <div className="course-builder-select">
+                            <span className="course-builder-order">
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <span className="course-builder-summary">
+                              <strong>{course.sourceName}</strong>
+                              {' | '}
+                              種類: {kindLabel(course.type)}
+                              {' | '}
+                              コース名: {course.title}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="mode-button course-play-select-button"
+                            onClick={() => {
+                              loadCourse(course)
+                              setIsCourseMenuOpen(false)
+                            }}
+                            disabled={selectedCourseId === course.id}
+                          >
+                            {selectedCourseId === course.id ? '選択中' : '選択'}
+                          </button>
+                        </div>
+                      </article>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <aside className={showSettings ? 'mode-sidebar is-open' : 'mode-sidebar'}>
