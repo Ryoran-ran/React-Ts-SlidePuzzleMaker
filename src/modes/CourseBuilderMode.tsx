@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { zip } from '../shared/utils/zip'
+import { unzip, zip } from '../shared/utils/zip'
 
 interface CourseBuilderModeProps {
   showSettings?: boolean
@@ -88,6 +88,7 @@ function kindLabel(type: CourseKind): string {
 
 export function CourseBuilderMode({ showSettings = false }: CourseBuilderModeProps) {
   const importJsonInputRef = useRef<HTMLInputElement | null>(null)
+  const importZipInputRef = useRef<HTMLInputElement | null>(null)
   const [courses, setCourses] = useState<BuilderCourseEntry[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [message, setMessage] = useState<string | null>(null)
@@ -99,6 +100,10 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
 
   const openJsonPicker = () => {
     importJsonInputRef.current?.click()
+  }
+
+  const openZipPicker = () => {
+    importZipInputRef.current?.click()
   }
 
   const importJsonFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,6 +138,37 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
       setMessage(`${imported.length}件のJSONを追加しました。`)
     } catch {
       setMessage('JSONファイルの読み込みに失敗しました。')
+    } finally {
+      event.target.value = ''
+    }
+  }
+
+  const importZipFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) {
+      return
+    }
+
+    try {
+      const buffer = await file.arrayBuffer()
+      const zipEntries = await unzip(buffer)
+      const decoder = new TextDecoder('utf-8')
+      const jsonEntries = zipEntries.filter((entry) => entry.name.toLowerCase().endsWith('.json'))
+      const imported = jsonEntries
+        .map((entry, index) => parseBuilderEntry(decoder.decode(entry.data), entry.name, index))
+        .filter((entry): entry is BuilderCourseEntry => entry !== null)
+
+      if (imported.length === 0) {
+        setMessage('ZIP内に編集できるJSONがありませんでした。')
+        return
+      }
+
+      setCourses(imported)
+      setSelectedCourseId(imported[0]?.id ?? '')
+      setMessage(`${imported.length}件のコースをZIPから読み込みました。`)
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'ZIPファイルの読み込みに失敗しました。'
+      setMessage(errorMessage)
     } finally {
       event.target.value = ''
     }
@@ -209,7 +245,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
-            <p className="editor-banner">コース作成モード（JSON → ZIP）</p>
+            <p className="editor-banner">コース作成モード（JSON / ZIP → ZIP）</p>
             <div className="bottom-action-bar course-builder-action-bar">
               <button
                 type="button"
@@ -217,6 +253,13 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                 onClick={openJsonPicker}
               >
                 JSONを追加
+              </button>
+              <button
+                type="button"
+                className="mode-button course-builder-action-button"
+                onClick={openZipPicker}
+              >
+                ZIPを読込
               </button>
               <button
                 type="button"
@@ -240,7 +283,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                 <div className="course-builder-card is-empty">
                   <p className="placeholder-title">ファイル未追加</p>
                   <p className="placeholder-copy">
-                    「JSONを追加」から複数ファイルを読み込み、カード単位で順番を調整してください。
+                    「JSONを追加」または「ZIPを読込」からコースを読み込み、カード単位で順番を調整してください。
                   </p>
                 </div>
               ) : (
@@ -304,6 +347,13 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
               accept="application/json,.json"
               multiple
               onChange={importJsonFiles}
+              style={{ display: 'none' }}
+            />
+            <input
+              ref={importZipInputRef}
+              type="file"
+              accept=".zip,application/zip"
+              onChange={importZipFile}
               style={{ display: 'none' }}
             />
           </div>

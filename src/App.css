@@ -1045,15 +1045,20 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
+  box-sizing: border-box;
 }
 
 .course-builder-main-grid {
+  width: min(100%, 760px);
   grid-template-columns: 1fr;
   max-height: min(56svh, 620px);
   overflow-y: auto;
   overflow-x: hidden;
   align-content: start;
   padding-right: 4px;
+  padding-left: 2px;
+  box-sizing: border-box;
+  justify-self: center;
 }
 
 .course-builder-action-bar {
@@ -1116,6 +1121,8 @@
   padding: 8px 10px;
   display: grid;
   gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .course-builder-card.is-selected {
@@ -1167,6 +1174,7 @@
 .course-builder-card-button {
   padding: 6px 12px;
   font-size: 0.92rem;
+  white-space: nowrap;
 }
 
 .course-builder-main-grid .course-builder-card {
@@ -1175,6 +1183,7 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 0;
+  width: 100%;
 }
 
 .course-builder-main-grid .course-builder-select {
