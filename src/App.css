@@ -13,6 +13,10 @@
   display: none;
 }
 
+.mobile-overlay {
+  display: none;
+}
+
 .topbar-button {
   width: 44px;
   height: 44px;
@@ -1352,6 +1356,22 @@
   .mobile-topbar {
     display: flex;
     justify-content: space-between;
+  }
+
+  .mobile-overlay {
+    position: fixed;
+    inset: 64px 0 0;
+    z-index: 15;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: rgba(34, 27, 22, 0.18);
+    backdrop-filter: blur(1px);
+    display: none;
+  }
+
+  .mobile-overlay.is-open {
+    display: block;
   }
 
   .app-menu-shell {

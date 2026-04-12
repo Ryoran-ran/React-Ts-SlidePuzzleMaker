@@ -41,6 +41,16 @@ function App() {
         </button>
       </header>
 
+      <button
+        type="button"
+        className={menuOpen || settingsOpen ? 'mobile-overlay is-open' : 'mobile-overlay'}
+        onClick={() => {
+          setMenuOpen(false)
+          setSettingsOpen(false)
+        }}
+        aria-label="パネルを閉じる"
+      />
+
       <div className={menuOpen ? 'app-menu-shell is-open' : 'app-menu-shell'}>
         <GameModeMenu
           selectedMode={selectedMode}
