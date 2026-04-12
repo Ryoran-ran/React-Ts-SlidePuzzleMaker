@@ -96,6 +96,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
     courseId: string
     placement: 'before' | 'after'
   } | null>(null)
+  const [zipFileName, setZipFileName] = useState(`course-set-${new Date().toISOString().slice(0, 10)}`)
   const [message, setMessage] = useState<string | null>(null)
 
   const selectedCourse = useMemo(
@@ -197,6 +198,31 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
     setMessage(`順番を変更しました: ${item.title}`)
   }
 
+  const updateCourseTitle = (courseId: string, nextTitle: string) => {
+    const trimmedTitle = nextTitle.trim()
+    setCourses((current) =>
+      current.map((course) => {
+        if (course.id !== courseId) {
+          return course
+        }
+
+        const payload =
+          typeof course.payload === 'object' && course.payload !== null
+            ? {
+                ...(course.payload as Record<string, unknown>),
+                title: trimmedTitle || course.title,
+              }
+            : course.payload
+
+        return {
+          ...course,
+          title: trimmedTitle || course.title,
+          payload,
+        }
+      }),
+    )
+  }
+
   const moveCourseToTarget = (sourceId: string, targetId: string, placement: 'before' | 'after') => {
     if (sourceId === targetId) {
       return
@@ -292,7 +318,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `course-set-${new Date().toISOString().slice(0, 10)}.zip`
+    anchor.download = `${toSafeFileName(zipFileName, `course-set-${new Date().toISOString().slice(0, 10)}`)}.zip`
     document.body.appendChild(anchor)
     anchor.click()
     document.body.removeChild(anchor)
@@ -462,9 +488,25 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
           <div className="side-panel">
             <p className="side-label">Course Builder</p>
             {message ? <p className="side-count">{message}</p> : null}
+            <label className="size-field size-field-wide">
+              <span>ZIPファイル名</span>
+              <input
+                type="text"
+                value={zipFileName}
+                onChange={(event) => setZipFileName(event.target.value)}
+              />
+            </label>
             {selectedCourse ? (
               <>
                 <div className="editor-divider" />
+                <label className="size-field size-field-wide">
+                  <span>コース名</span>
+                  <input
+                    type="text"
+                    value={selectedCourse.title}
+                    onChange={(event) => updateCourseTitle(selectedCourse.id, event.target.value)}
+                  />
+                </label>
                 <p className="side-count">選択中: {selectedCourse.title}</p>
                 <p className="side-count">種類: {kindLabel(selectedCourse.type)}</p>
                 <p className="side-count">元ファイル: {selectedCourse.sourceName}</p>
