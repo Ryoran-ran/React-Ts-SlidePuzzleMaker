@@ -17,6 +17,19 @@ interface TruckPuzzleModeProps {
   showSettings?: boolean
 }
 
+function cloneTruckPuzzle(puzzle: TruckPuzzleDefinition): TruckPuzzleDefinition {
+  return {
+    ...puzzle,
+    board: { ...puzzle.board },
+    goalRow: puzzle.goalRow,
+    pieces: puzzle.pieces.map((piece) => ({
+      ...piece,
+      position: { ...piece.position },
+    })),
+    rule: { ...puzzle.rule },
+  }
+}
+
 function getPieceSize(piece: TruckPiece): { width: number; height: number } {
   return piece.orientation === 'horizontal'
     ? { width: piece.length, height: 1 }
@@ -61,7 +74,7 @@ export function TruckPuzzleMode({ showSettings = false }: TruckPuzzleModeProps) 
   }, [isSolved, timer])
 
   const applyNextPuzzle = (
-    updater: (current: typeof puzzle) => typeof puzzle,
+    updater: (current: TruckPuzzleDefinition) => TruckPuzzleDefinition,
   ) => {
     const next = updater(history.present)
     if (next !== history.present && history.moveCount === 0) {
@@ -80,7 +93,7 @@ export function TruckPuzzleMode({ showSettings = false }: TruckPuzzleModeProps) 
     setShowClearEffect(false)
     suppressNextClearEffectRef.current = true
     timer.reset()
-    history.reset(selected.puzzle)
+    history.reset(cloneTruckPuzzle(selected.puzzle))
     setIsCourseMenuOpen(false)
   }
 
@@ -174,7 +187,7 @@ export function TruckPuzzleMode({ showSettings = false }: TruckPuzzleModeProps) 
                   setShowClearEffect(false)
                   suppressNextClearEffectRef.current = true
                   timer.reset()
-                  history.reset(selectedProblem.puzzle)
+                  history.reset(cloneTruckPuzzle(selectedProblem.puzzle))
                 }}
               />
             </div>
