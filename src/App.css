@@ -226,7 +226,7 @@
 }
 
 .placeholder-card {
-  width: min(60svh, calc(100vw - 360px), 560px);
+  width: min(calc(100vw - 48px), 560px);
   max-width: 100%;
   border: 1px solid rgba(112, 85, 62, 0.14);
   background: linear-gradient(180deg, rgba(251, 248, 241, 0.92), rgba(239, 229, 212, 0.92));
@@ -1187,6 +1187,7 @@
   grid-column: 1 / -1;
   min-height: 120px;
   align-content: center;
+  overflow: hidden;
 }
 
 .course-builder-select {
@@ -1391,6 +1392,58 @@
     font-size: 0.82rem;
   }
 
+  .panel-course-builder .course-builder-header,
+  .panel-course-builder .course-builder-action-bar,
+  .panel-course-builder .course-builder-main-grid {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .panel-course-builder .course-builder-main-grid {
+    padding-left: 0;
+    padding-right: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    justify-items: start;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panel-course-builder .course-builder-card {
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
+  }
+
+  .panel-course-builder .course-builder-card.is-empty {
+    min-height: auto;
+    padding: 16px 14px;
+  }
+
+  .panel-course-builder .course-builder-card.is-empty .placeholder-title,
+  .panel-course-builder .course-builder-card.is-empty .placeholder-copy {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .panel-course-builder .course-builder-card.is-empty .placeholder-title {
+    margin: 0 0 10px;
+  }
+
+  .placeholder-card {
+    width: 100%;
+    padding: 20px 18px;
+    border-radius: 18px;
+  }
+
+  .placeholder-title,
+  .placeholder-copy {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
   .reserve-field {
     width: 100%;
   }
@@ -1431,6 +1484,23 @@
   .panel-hakoiri-edit .play-column {
     display: flex;
     gap: 10px;
+  }
+
+  .panel-truck-edit .bottom-action-bar,
+  .panel-hakoiri-edit .bottom-action-bar {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panel-truck-edit .bottom-action-bar .mode-button,
+  .panel-hakoiri-edit .bottom-action-bar .mode-button {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .panel-truck-edit .reserve-field {
