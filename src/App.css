@@ -1051,7 +1051,8 @@
 .course-builder-main-grid {
   width: min(100%, 680px);
   grid-template-columns: 1fr;
-  max-height: min(56svh, 620px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   align-content: start;
@@ -1061,11 +1062,25 @@
   justify-self: center;
 }
 
+.panel-course-builder .course-builder-header,
 .panel-course-builder .course-builder-action-bar,
-.panel-course-builder .course-builder-main-grid,
-.panel-course-builder .play-column > .side-label,
-.panel-course-builder .play-column > .editor-banner {
+.panel-course-builder .course-builder-main-grid {
   width: min(100%, 680px);
+}
+
+.panel-course-builder .play-column {
+  height: 100%;
+  min-height: 0;
+}
+
+.panel-course-builder .course-builder-header {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 14px;
+}
+
+.panel-course-builder .course-builder-header > .side-label {
+  margin: 0;
 }
 
 .course-builder-action-bar {

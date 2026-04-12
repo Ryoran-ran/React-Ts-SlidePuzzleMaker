@@ -306,39 +306,41 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
-            <p className="editor-banner">コース作成モード（JSON / ZIP → ZIP）</p>
-            <div className="bottom-action-bar course-builder-action-bar">
-              <button
-                type="button"
-                className="mode-button course-builder-action-button"
-                onClick={openJsonPicker}
-              >
-                JSONを追加
-              </button>
-              <button
-                type="button"
-                className="mode-button course-builder-action-button"
-                onClick={openZipPicker}
-              >
-                ZIPを読込
-              </button>
-              <button
-                type="button"
-                className="mode-button course-builder-action-button"
-                onClick={() => void exportZip()}
-              >
-                ZIPを出力
-              </button>
-              <button
-                type="button"
-                className="mode-button course-builder-action-button"
-                onClick={clearCourses}
-              >
-                一覧をクリア
-              </button>
-            </div>
+            <div className="course-builder-header">
+              <p className="editor-banner">コース作成モード（JSON / ZIP → ZIP）</p>
+              <div className="bottom-action-bar course-builder-action-bar">
+                <button
+                  type="button"
+                  className="mode-button course-builder-action-button"
+                  onClick={openJsonPicker}
+                >
+                  JSONを追加
+                </button>
+                <button
+                  type="button"
+                  className="mode-button course-builder-action-button"
+                  onClick={openZipPicker}
+                >
+                  ZIPを読込
+                </button>
+                <button
+                  type="button"
+                  className="mode-button course-builder-action-button"
+                  onClick={() => void exportZip()}
+                >
+                  ZIPを出力
+                </button>
+                <button
+                  type="button"
+                  className="mode-button course-builder-action-button"
+                  onClick={clearCourses}
+                >
+                  一覧をクリア
+                </button>
+              </div>
 
-            <p className="side-label">インポート済みファイル一覧</p>
+              <p className="side-label">インポート済みファイル一覧</p>
+            </div>
             <div className="course-builder-grid course-builder-main-grid">
               {courses.length === 0 ? (
                 <div className="course-builder-card is-empty">
