@@ -57,6 +57,17 @@ function getPieceSize(piece: TruckPiece): { width: number; height: number } {
     : { width: 1, height: piece.length }
 }
 
+function toSafeFileName(raw: string, fallback: string): string {
+  const normalized = raw
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+
+  return normalized || fallback
+}
+
 function validatePieceCommon(piece: TruckPiece): ValidationResult {
   if (!piece.id) {
     return { ok: false, message: '空の駒IDは使えません。' }
@@ -624,7 +635,10 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
     setSerializedText(serialized)
 
     const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' })
-    const fileNameBase = editorPuzzle.id?.trim() || 'truck-custom'
+    const fileNameBase = toSafeFileName(
+      editorPuzzle.title || editorPuzzle.id || '',
+      'truck-custom',
+    )
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -958,6 +972,23 @@ export function TruckEditMode({ showSettings = false }: TruckEditModeProps) {
         <aside className={showSettings ? 'mode-sidebar is-open' : 'mode-sidebar'}>
           <div className="side-panel">
             <p className="side-label">Truck Editor</p>
+
+            <label className="size-field size-field-wide">
+              <span>フィールド名</span>
+              <input
+                type="text"
+                value={editorPuzzle.title}
+                onChange={(event) => {
+                  applyEditorState(
+                    {
+                      ...editorPuzzle,
+                      title: event.target.value,
+                    },
+                    reservePieces,
+                  )
+                }}
+              />
+            </label>
 
             <label className="size-field size-field-wide">
               <span>盤面サイズ</span>

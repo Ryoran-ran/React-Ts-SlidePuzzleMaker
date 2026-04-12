@@ -258,6 +258,17 @@ function getPieceSize(piece: HakoiriPiece): { width: number; height: number } {
   return { width: piece.width, height: piece.height }
 }
 
+function toSafeFileName(raw: string, fallback: string): string {
+  const normalized = raw
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+
+  return normalized || fallback
+}
+
 export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) {
   const importFileInputRef = useRef<HTMLInputElement | null>(null)
   const [selectedProblemId, setSelectedProblemId] = useState<string | undefined>(
@@ -593,7 +604,10 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
     setSerializedText(serialized)
 
     const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' })
-    const fileNameBase = editorPuzzle.id?.trim() || 'hakoiri-custom'
+    const fileNameBase = toSafeFileName(
+      editorPuzzle.title || editorPuzzle.id || '',
+      'hakoiri-custom',
+    )
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -771,13 +785,11 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
                   if (!isTestPlaying) {
                     return
                   }
-                  setTestPuzzle((current) => {
-                    const next = moveHakoiriPiece(current, pieceId, direction)
-                    if (next !== current) {
-                      setTestMoveCount((count) => count + 1)
-                    }
-                    return next
-                  })
+                  const next = moveHakoiriPiece(testPuzzle, pieceId, direction)
+                  if (next !== testPuzzle) {
+                    setTestPuzzle(next)
+                    setTestMoveCount((count) => count + 1)
+                  }
                 }}
               />
             </div>
@@ -911,6 +923,20 @@ export function HakoiriEditMode({ showSettings = false }: HakoiriEditModeProps) 
         <aside className={showSettings ? 'mode-sidebar is-open' : 'mode-sidebar'}>
           <div className="side-panel">
             <p className="side-label">Hakoiri Editor</p>
+
+            <label className="size-field size-field-wide">
+              <span>フィールド名</span>
+              <input
+                type="text"
+                value={editorPuzzle.title}
+                onChange={(event) =>
+                  applyEditorPuzzle({
+                    ...editorPuzzle,
+                    title: event.target.value,
+                  })
+                }
+              />
+            </label>
 
             <label className="size-field size-field-wide">
               <span>盤面サイズ</span>
