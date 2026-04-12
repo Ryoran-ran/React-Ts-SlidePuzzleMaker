@@ -91,6 +91,11 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
   const importZipInputRef = useRef<HTMLInputElement | null>(null)
   const [courses, setCourses] = useState<BuilderCourseEntry[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
+  const [draggingCourseId, setDraggingCourseId] = useState<string | null>(null)
+  const [dropIndicator, setDropIndicator] = useState<{
+    courseId: string
+    placement: 'before' | 'after'
+  } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const selectedCourse = useMemo(
@@ -192,6 +197,62 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
     setMessage(`順番を変更しました: ${item.title}`)
   }
 
+  const moveCourseToTarget = (sourceId: string, targetId: string, placement: 'before' | 'after') => {
+    if (sourceId === targetId) {
+      return
+    }
+
+    const sourceIndex = courses.findIndex((course) => course.id === sourceId)
+    const targetIndex = courses.findIndex((course) => course.id === targetId)
+    if (sourceIndex < 0 || targetIndex < 0) {
+      return
+    }
+
+    const next = [...courses]
+    const [item] = next.splice(sourceIndex, 1)
+    const adjustedTargetIndex =
+      sourceIndex < targetIndex
+        ? placement === 'before'
+          ? targetIndex - 1
+          : targetIndex
+        : placement === 'before'
+          ? targetIndex
+          : targetIndex + 1
+    next.splice(adjustedTargetIndex, 0, item)
+    setCourses(next)
+    setSelectedCourseId(item.id)
+    setMessage(`順番を変更しました: ${item.title}`)
+  }
+
+  const handleDragOverCourse = (
+    event: React.DragEvent<HTMLElement>,
+    targetCourseId: string,
+  ) => {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    if (draggingCourseId && draggingCourseId !== targetCourseId) {
+      const bounds = event.currentTarget.getBoundingClientRect()
+      const placement = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
+      setDropIndicator({
+        courseId: targetCourseId,
+        placement,
+      })
+    }
+  }
+
+  const handleDropCourse = (
+    event: React.DragEvent<HTMLElement>,
+    targetCourseId: string,
+  ) => {
+    event.preventDefault()
+    const sourceId = event.dataTransfer.getData('text/plain') || draggingCourseId
+    if (sourceId && dropIndicator) {
+      moveCourseToTarget(sourceId, targetCourseId, dropIndicator.placement)
+    }
+    setDraggingCourseId(null)
+    setDropIndicator(null)
+  }
+
   const removeCourseById = (courseId: string) => {
     const index = courses.findIndex((course) => course.id === courseId)
     if (index < 0) {
@@ -241,7 +302,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
   }
 
   return (
-    <section className="panel">
+    <section className="panel panel-course-builder">
       <div className="mode-layout">
         <div className="mode-main">
           <div className="play-column">
@@ -291,14 +352,43 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                   <article
                     key={course.id}
                     className={
-                      selectedCourseId === course.id
-                        ? 'course-builder-card is-selected'
-                        : 'course-builder-card'
+                      [
+                        'course-builder-card',
+                        selectedCourseId === course.id ? 'is-selected' : '',
+                        draggingCourseId === course.id ? 'is-dragging' : '',
+                        dropIndicator?.courseId === course.id ? 'is-drop-target' : '',
+                        dropIndicator?.courseId === course.id &&
+                        dropIndicator.placement === 'before'
+                          ? 'is-drop-before'
+                          : '',
+                        dropIndicator?.courseId === course.id &&
+                        dropIndicator.placement === 'after'
+                          ? 'is-drop-after'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
                     }
+                    draggable
+                    onDragStart={(event) => {
+                      setDraggingCourseId(course.id)
+                      setDropIndicator(null)
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', course.id)
+                    }}
+                    onDragOver={(event) => handleDragOverCourse(event, course.id)}
+                    onDrop={(event) => handleDropCourse(event, course.id)}
+                    onDragEnd={() => {
+                      setDraggingCourseId(null)
+                      setDropIndicator(null)
+                    }}
                   >
                     <button
                       type="button"
                       className="course-builder-select"
+                      draggable={false}
+                      onDragOver={(event) => handleDragOverCourse(event, course.id)}
+                      onDrop={(event) => handleDropCourse(event, course.id)}
                       onClick={() => setSelectedCourseId(course.id)}
                     >
                       <span className="course-builder-order">
@@ -312,10 +402,15 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                         コース名: {course.title}
                       </span>
                     </button>
-                    <div className="editor-inline-actions course-builder-card-actions">
+                    <div
+                      className="editor-inline-actions course-builder-card-actions"
+                      onDragOver={(event) => handleDragOverCourse(event, course.id)}
+                      onDrop={(event) => handleDropCourse(event, course.id)}
+                    >
                       <button
                         type="button"
                         className="mode-button course-builder-card-button"
+                        draggable={false}
                         onClick={() => moveCourseById(course.id, -1)}
                         disabled={index === 0}
                       >
@@ -324,6 +419,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                       <button
                         type="button"
                         className="mode-button course-builder-card-button"
+                        draggable={false}
                         onClick={() => moveCourseById(course.id, 1)}
                         disabled={index >= courses.length - 1}
                       >
@@ -332,6 +428,7 @@ export function CourseBuilderMode({ showSettings = false }: CourseBuilderModePro
                       <button
                         type="button"
                         className="mode-button course-builder-card-button"
+                        draggable={false}
                         onClick={() => removeCourseById(course.id)}
                       >
                         削除

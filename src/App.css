@@ -1049,7 +1049,7 @@
 }
 
 .course-builder-main-grid {
-  width: min(100%, 760px);
+  width: min(100%, 680px);
   grid-template-columns: 1fr;
   max-height: min(56svh, 620px);
   overflow-y: auto;
@@ -1059,6 +1059,13 @@
   padding-left: 2px;
   box-sizing: border-box;
   justify-self: center;
+}
+
+.panel-course-builder .course-builder-action-bar,
+.panel-course-builder .course-builder-main-grid,
+.panel-course-builder .play-column > .side-label,
+.panel-course-builder .play-column > .editor-banner {
+  width: min(100%, 680px);
 }
 
 .course-builder-action-bar {
@@ -1130,6 +1137,37 @@
   box-shadow: 0 8px 20px rgba(188, 90, 42, 0.12);
 }
 
+.course-builder-card.is-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+
+.course-builder-card.is-drop-target {
+  border-color: rgba(37, 99, 235, 0.42);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
+  position: relative;
+}
+
+.course-builder-card.is-drop-before::before,
+.course-builder-card.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 4px;
+  border-radius: 999px;
+  background: #2563eb;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.86);
+}
+
+.course-builder-card.is-drop-before::before {
+  top: -2px;
+}
+
+.course-builder-card.is-drop-after::after {
+  bottom: -2px;
+}
+
 .course-builder-card.is-empty {
   grid-column: 1 / -1;
   min-height: 120px;
@@ -1184,6 +1222,7 @@
   gap: 10px;
   min-height: 0;
   width: 100%;
+  cursor: grab;
 }
 
 .course-builder-main-grid .course-builder-select {
