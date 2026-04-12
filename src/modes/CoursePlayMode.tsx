@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { HakoiriPuzzleDefinition } from '../game/hakoiri/types'
 import { hakoiriRule, isHakoiriSolved, moveHakoiriPiece } from '../game/rules/hakoiri'
 import { defaultPuzzleMotionSettings } from '../game/settings'
 import type { TruckPuzzleDefinition } from '../game/truck/types'
 import { isTruckPuzzleSolved, moveTruckPiece, truckPuzzleRule } from '../game/rules/truck'
 import { usePlayTimer } from '../shared/hooks/usePlayTimer'
+import { ClearOverlay } from '../shared/ui/ClearOverlay'
 import { PlayStats } from '../shared/ui/PlayStats'
 import { ResetButton } from '../shared/ui/ResetButton'
 import { HakoiriBoard } from '../ui/HakoiriBoard'
@@ -179,6 +180,7 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
   const timer = usePlayTimer()
   const [courses, setCourses] = useState<CourseEntry[]>([])
   const [isCourseMenuOpen, setIsCourseMenuOpen] = useState(false)
+  const [showClearEffect, setShowClearEffect] = useState(false)
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [moveCount, setMoveCount] = useState(0)
   const [truckPuzzle, setTruckPuzzle] = useState<TruckPuzzleDefinition | null>(null)
@@ -199,8 +201,36 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
           ? isHakoiriSolved(hakoiriPuzzle)
           : false
         : false
+  const previousSolvedRef = useRef(isSolved)
+  const suppressNextClearEffectRef = useRef(false)
+
+  useEffect(() => {
+    if (suppressNextClearEffectRef.current) {
+      suppressNextClearEffectRef.current = false
+      previousSolvedRef.current = isSolved
+      setShowClearEffect(false)
+      return undefined
+    }
+
+    if (!previousSolvedRef.current && isSolved) {
+      timer.stop()
+      setShowClearEffect(true)
+
+      const timeoutId = window.setTimeout(() => {
+        setShowClearEffect(false)
+      }, 2200)
+
+      previousSolvedRef.current = isSolved
+      return () => window.clearTimeout(timeoutId)
+    }
+
+    previousSolvedRef.current = isSolved
+    return undefined
+  }, [isSolved, timer])
 
   const loadCourse = (course: CourseEntry) => {
+    setShowClearEffect(false)
+    suppressNextClearEffectRef.current = true
     setSelectedCourseId(course.id)
     setMoveCount(0)
     timer.reset()
@@ -261,6 +291,8 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
       }
 
       setCourses(importedCourses)
+      setShowClearEffect(false)
+      suppressNextClearEffectRef.current = true
       setSelectedCourseId('')
       setMoveCount(0)
       setTruckPuzzle(null)
@@ -279,7 +311,7 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
   return (
     <section className="panel">
       <div className="mode-layout">
-        <div className="mode-main">
+        <div className={showClearEffect ? 'mode-main is-cleared' : 'mode-main'}>
           <div className="play-column">
             <PlayStats moveCount={moveCount} elapsedSeconds={timer.elapsedSeconds} />
             <div className="board-stage">
@@ -294,6 +326,7 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
                       if (moveCount === 0) {
                         timer.start()
                       }
+                      setShowClearEffect(false)
                       setTruckPuzzle(next)
                       setMoveCount((count) => count + 1)
                     }
@@ -310,6 +343,7 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
                       if (moveCount === 0) {
                         timer.start()
                       }
+                      setShowClearEffect(false)
                       setHakoiriPuzzle(next)
                       setMoveCount((count) => count + 1)
                     }
@@ -321,6 +355,8 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
                   <p className="placeholder-copy">ZIPをインポートするとここで遊べます。</p>
                 </div>
               )}
+
+              {showClearEffect ? <ClearOverlay /> : null}
             </div>
 
             <div className="bottom-action-bar">
