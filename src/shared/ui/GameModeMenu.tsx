@@ -4,6 +4,7 @@ export type GameModeId =
   | 'hakoiri-edit'
   | 'truck'
   | 'truck-edit'
+  | 'course-builder'
   | 'course-play'
 
 interface GameModeMenuProps {
@@ -17,6 +18,7 @@ const gameModes: Array<{ id: GameModeId; label: string }> = [
   { id: 'hakoiri-edit', label: '箱入り娘エディット' },
   { id: 'truck', label: 'トラックパズル' },
   { id: 'truck-edit', label: 'トラックエディット' },
+  { id: 'course-builder', label: 'コース作成' },
   { id: 'course-play', label: 'コースプレイ' },
 ]
 

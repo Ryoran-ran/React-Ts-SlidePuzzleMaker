@@ -26,6 +26,10 @@ interface CourseEntry {
   hakoiriPuzzle?: HakoiriPuzzleDefinition
 }
 
+function kindLabel(type: CourseKind): string {
+  return type === 'truck' ? 'トラック' : '箱入り娘'
+}
+
 function cloneTruckPuzzle(puzzle: TruckPuzzleDefinition): TruckPuzzleDefinition {
   return {
     ...puzzle,
@@ -184,7 +188,6 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
     () => courses.find((course) => course.id === selectedCourseId) ?? null,
     [courses, selectedCourseId],
   )
-
   const isSolved =
     selectedCourse?.type === 'truck'
       ? truckPuzzle
@@ -320,6 +323,38 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
               </button>
               <ResetButton onReset={resetCourse} />
             </div>
+            <div className="course-builder-grid course-play-grid">
+              {courses.length === 0 ? (
+                <div className="course-builder-card is-empty">
+                  <p className="placeholder-title">コース未読込</p>
+                  <p className="placeholder-copy">ZIPをインポートするとここに一覧表示されます。</p>
+                </div>
+              ) : (
+                courses.map((course, index) => (
+                  <article
+                    key={course.id}
+                    className={
+                      selectedCourseId === course.id
+                        ? 'course-builder-card is-selected'
+                        : 'course-builder-card'
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="course-builder-select"
+                      onClick={() => loadCourse(course)}
+                    >
+                      <span className="course-builder-order">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="course-builder-title">{course.title}</span>
+                      <span className="course-builder-meta">種類: {kindLabel(course.type)}</span>
+                      <span className="course-builder-meta">{course.sourceName}</span>
+                    </button>
+                  </article>
+                ))
+              )}
+            </div>
             <input
               ref={importZipInputRef}
               type="file"
@@ -335,29 +370,14 @@ export function CoursePlayMode({ showSettings = false }: CoursePlayModeProps) {
             <p className="side-label">Course Play</p>
             <p className="side-status">状態: {isSolved ? 'クリア' : 'プレイ中'}</p>
             {message ? <p className="side-count">{message}</p> : null}
-            <div className="editor-divider" />
-            <label className="size-field size-field-wide">
-              <span>読み込み済みコース</span>
-              <select
-                value={selectedCourseId}
-                onChange={(event) => {
-                  const next = courses.find((course) => course.id === event.target.value)
-                  if (next) {
-                    loadCourse(next)
-                  }
-                }}
-              >
-                {courses.length === 0 ? (
-                  <option value="">コースなし</option>
-                ) : (
-                  courses.map((course) => (
-                    <option key={course.id} value={course.id}>
-                      [{course.type === 'truck' ? 'トラック' : '箱入り娘'}] {course.title}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
+            {selectedCourse ? (
+              <>
+                <div className="editor-divider" />
+                <p className="side-count">選択中: {selectedCourse.title}</p>
+                <p className="side-count">種類: {kindLabel(selectedCourse.type)}</p>
+                <p className="side-count">元ファイル: {selectedCourse.sourceName}</p>
+              </>
+            ) : null}
           </div>
         </aside>
       </div>

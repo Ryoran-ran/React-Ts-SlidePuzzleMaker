@@ -1039,6 +1039,130 @@
   resize: vertical;
 }
 
+.course-builder-grid {
+  width: min(78svh, calc(100vw - 320px), 900px);
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.course-builder-main-grid {
+  grid-template-columns: 1fr;
+  max-height: min(56svh, 620px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-content: start;
+  padding-right: 4px;
+}
+
+.course-builder-action-bar {
+  gap: 8px;
+}
+
+.course-builder-action-button {
+  padding: 8px 14px;
+  font-size: 0.96rem;
+}
+
+.course-play-grid {
+  margin-top: 2px;
+}
+
+.course-builder-card {
+  border: 1px solid rgba(112, 85, 62, 0.14);
+  background: linear-gradient(180deg, #fbf8f1, #efe5d4);
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.course-builder-card.is-selected {
+  border-color: rgba(188, 90, 42, 0.35);
+  box-shadow: 0 8px 20px rgba(188, 90, 42, 0.12);
+}
+
+.course-builder-card.is-empty {
+  grid-column: 1 / -1;
+  min-height: 120px;
+  align-content: center;
+}
+
+.course-builder-select {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.course-builder-order {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-builder-title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.course-builder-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-builder-card-actions {
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.course-builder-card-button {
+  padding: 6px 12px;
+  font-size: 0.92rem;
+}
+
+.course-builder-main-grid .course-builder-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 0;
+}
+
+.course-builder-main-grid .course-builder-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.course-builder-main-grid .course-builder-order {
+  flex: 0 0 auto;
+}
+
+.course-builder-summary {
+  min-width: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-builder-summary strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .truck-move-hint {
   position: absolute;
   width: 0;
@@ -1282,5 +1406,9 @@
     width: min(420px, calc(100vw - 24px));
     max-height: min(82svh, 760px);
     padding: 12px;
+  }
+
+  .course-builder-main-grid {
+    max-height: min(52svh, 520px);
   }
 }

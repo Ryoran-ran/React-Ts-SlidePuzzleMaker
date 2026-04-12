@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import { CourseBuilderMode } from './modes/CourseBuilderMode'
 import { CoursePlayMode } from './modes/CoursePlayMode'
 import { HakoiriMode } from './modes/HakoiriMode'
 import { HakoiriEditMode } from './modes/HakoiriEditMode'
@@ -56,6 +57,8 @@ function App() {
           <HakoiriEditMode showSettings={settingsOpen} />
         ) : selectedMode === 'truck' ? (
           <TruckPuzzleMode showSettings={settingsOpen} />
+        ) : selectedMode === 'course-builder' ? (
+          <CourseBuilderMode showSettings={settingsOpen} />
         ) : selectedMode === 'course-play' ? (
           <CoursePlayMode showSettings={settingsOpen} />
         ) : (

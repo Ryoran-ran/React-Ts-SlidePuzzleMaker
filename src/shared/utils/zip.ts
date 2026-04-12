@@ -7,6 +7,11 @@ export interface ZipEntry {
   data: Uint8Array
 }
 
+export interface ZipOutputEntry {
+  name: string
+  data: Uint8Array
+}
+
 function readUint16(view: DataView, offset: number): number {
   return view.getUint16(offset, true)
 }
@@ -100,4 +105,101 @@ export async function unzip(buffer: ArrayBuffer): Promise<ZipEntry[]> {
   }
 
   return entries
+}
+
+const CRC32_TABLE = new Uint32Array(256).map((_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k += 1) {
+    c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  }
+  return c >>> 0
+})
+
+function crc32(data: Uint8Array): number {
+  let c = 0xffffffff
+  for (let i = 0; i < data.length; i += 1) {
+    c = CRC32_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8)
+  }
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function concatChunks(chunks: Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0)
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.length
+  }
+  return out
+}
+
+export function zip(entries: ZipOutputEntry[]): Uint8Array {
+  const encoder = new TextEncoder()
+  const localParts: Uint8Array[] = []
+  const centralParts: Uint8Array[] = []
+  let localOffset = 0
+
+  for (const entry of entries) {
+    const fileNameBytes = encoder.encode(entry.name)
+    const data = entry.data
+    const crc = crc32(data)
+
+    const localHeader = new Uint8Array(30 + fileNameBytes.length)
+    const localView = new DataView(localHeader.buffer)
+    localView.setUint32(0, LFH_SIGNATURE, true)
+    localView.setUint16(4, 20, true) // version needed
+    localView.setUint16(6, 0, true) // flags
+    localView.setUint16(8, 0, true) // method store
+    localView.setUint16(10, 0, true) // mod time
+    localView.setUint16(12, 0, true) // mod date
+    localView.setUint32(14, crc, true)
+    localView.setUint32(18, data.length, true)
+    localView.setUint32(22, data.length, true)
+    localView.setUint16(26, fileNameBytes.length, true)
+    localView.setUint16(28, 0, true) // extra length
+    localHeader.set(fileNameBytes, 30)
+
+    localParts.push(localHeader, data)
+
+    const centralHeader = new Uint8Array(46 + fileNameBytes.length)
+    const centralView = new DataView(centralHeader.buffer)
+    centralView.setUint32(0, CDFH_SIGNATURE, true)
+    centralView.setUint16(4, 20, true) // version made by
+    centralView.setUint16(6, 20, true) // version needed
+    centralView.setUint16(8, 0, true) // flags
+    centralView.setUint16(10, 0, true) // method store
+    centralView.setUint16(12, 0, true) // mod time
+    centralView.setUint16(14, 0, true) // mod date
+    centralView.setUint32(16, crc, true)
+    centralView.setUint32(20, data.length, true)
+    centralView.setUint32(24, data.length, true)
+    centralView.setUint16(28, fileNameBytes.length, true)
+    centralView.setUint16(30, 0, true) // extra length
+    centralView.setUint16(32, 0, true) // comment length
+    centralView.setUint16(34, 0, true) // disk start
+    centralView.setUint16(36, 0, true) // internal attrs
+    centralView.setUint32(38, 0, true) // external attrs
+    centralView.setUint32(42, localOffset, true)
+    centralHeader.set(fileNameBytes, 46)
+    centralParts.push(centralHeader)
+
+    localOffset += localHeader.length + data.length
+  }
+
+  const centralDirectory = concatChunks(centralParts)
+  const localData = concatChunks(localParts)
+
+  const eocd = new Uint8Array(22)
+  const eocdView = new DataView(eocd.buffer)
+  eocdView.setUint32(0, EOCD_SIGNATURE, true)
+  eocdView.setUint16(4, 0, true) // disk no
+  eocdView.setUint16(6, 0, true) // central disk no
+  eocdView.setUint16(8, entries.length, true)
+  eocdView.setUint16(10, entries.length, true)
+  eocdView.setUint32(12, centralDirectory.length, true)
+  eocdView.setUint32(16, localData.length, true)
+  eocdView.setUint16(20, 0, true) // comment length
+
+  return concatChunks([localData, centralDirectory, eocd])
 }
